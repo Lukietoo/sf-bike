@@ -115,6 +115,15 @@ describe('San Francisco atmosphere presets', () => {
     expect(parseAtmosphereEventDetail(undefined)).toBeNull();
   });
 
+  it('accepts Settings kebab-case ids from sf-bike:atmosphere and localStorage', () => {
+    expect(parseAtmosphereEventDetail('golden-hour')).toBe('goldenHour');
+    expect(parseAtmosphereEventDetail('morning-fog')).toBe('morningFog');
+    expect(parseAtmosphereEventDetail({ preset: 'morning-fog' })).toBe('morningFog');
+    expect(parseAtmospherePreset('golden-hour')).toBe('goldenHour');
+    storage.setItem(ATMOSPHERE_STORAGE_KEY, 'morning-fog');
+    expect(readAtmospherePreset()).toBe('morningFog');
+  });
+
   it('applies presets to the sky dome, sun, hemisphere light, and fog', () => {
     const scene = new Scene();
     const renderer = stubRenderer();
@@ -163,6 +172,16 @@ describe('San Francisco atmosphere presets', () => {
 
     window.dispatchEvent(new CustomEvent(ATMOSPHERE_EVENT, { detail: { atmosphere: 'dusk' } }));
     expect(storage.getItem(ATMOSPHERE_STORAGE_KEY)).toBe('dusk');
+
+    window.dispatchEvent(new CustomEvent(ATMOSPHERE_EVENT, { detail: 'morning-fog' }));
+    expect(storage.getItem(ATMOSPHERE_STORAGE_KEY)).toBe('morningFog');
+    expect((scene.fog as { density: number }).density).toBeCloseTo(
+      getAtmospherePreset('morningFog').fogDensity,
+      8,
+    );
+
+    window.dispatchEvent(new CustomEvent(ATMOSPHERE_EVENT, { detail: 'golden-hour' }));
+    expect(storage.getItem(ATMOSPHERE_STORAGE_KEY)).toBe('goldenHour');
     expect(scene.getObjectByName('sf-sky-dome')).toBeTruthy();
     expect(scene.getObjectByName('fallback-world')?.visible).toBe(true);
 

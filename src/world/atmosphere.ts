@@ -115,12 +115,26 @@ export const ATMOSPHERE_PRESETS: Record<AtmospherePresetId, AtmospherePreset> = 
   },
 };
 
+const ATMOSPHERE_ALIASES: Record<string, AtmospherePresetId> = {
+  goldenHour: 'goldenHour',
+  'golden-hour': 'goldenHour',
+  daylight: 'daylight',
+  morningFog: 'morningFog',
+  'morning-fog': 'morningFog',
+  dusk: 'dusk',
+};
+
 export function isAtmospherePresetId(value: unknown): value is AtmospherePresetId {
   return typeof value === 'string' && (ATMOSPHERE_PRESET_IDS as readonly string[]).includes(value);
 }
 
+/** Accepts world camelCase ids and the kebab-case ids dispatched by Settings. */
+export function normalizeAtmospherePresetId(value: unknown): AtmospherePresetId | null {
+  return typeof value === 'string' ? (ATMOSPHERE_ALIASES[value] ?? null) : null;
+}
+
 export function parseAtmospherePreset(value: unknown): AtmospherePresetId {
-  return isAtmospherePresetId(value) ? value : DEFAULT_ATMOSPHERE;
+  return normalizeAtmospherePresetId(value) ?? DEFAULT_ATMOSPHERE;
 }
 
 export function getAtmospherePreset(id: AtmospherePresetId = DEFAULT_ATMOSPHERE): AtmospherePreset {
@@ -159,23 +173,18 @@ export function writeAtmospherePreset(preset: AtmospherePresetId): void {
 
 /**
  * Accepts a preset string or `{ preset }` / `{ atmosphere }` payloads so UI
- * settings can dispatch either shape on `sf-bike:atmosphere`.
+ * settings can dispatch camelCase or kebab-case ids on `sf-bike:atmosphere`.
  */
 export function parseAtmosphereEventDetail(detail: unknown): AtmospherePresetId | null {
-  if (isAtmospherePresetId(detail)) {
-    return detail;
+  const direct = normalizeAtmospherePresetId(detail);
+  if (direct) {
+    return direct;
   }
   if (!detail || typeof detail !== 'object') {
     return null;
   }
   const record = detail as { preset?: unknown; atmosphere?: unknown };
-  if (isAtmospherePresetId(record.preset)) {
-    return record.preset;
-  }
-  if (isAtmospherePresetId(record.atmosphere)) {
-    return record.atmosphere;
-  }
-  return null;
+  return normalizeAtmospherePresetId(record.preset) ?? normalizeAtmospherePresetId(record.atmosphere);
 }
 
 export function atmosphereEventTarget(): Window | null {

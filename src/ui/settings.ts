@@ -35,7 +35,13 @@ export function parseRadarMode(value: string | null | undefined): RadarMode {
 }
 
 export function parseAtmosphere(value: string | null | undefined): AtmospherePreset | null {
-  if (value === 'golden-hour' || value === 'daylight' || value === 'morning-fog' || value === 'dusk') {
+  if (value === 'golden-hour' || value === 'goldenHour') {
+    return 'golden-hour';
+  }
+  if (value === 'morning-fog' || value === 'morningFog') {
+    return 'morning-fog';
+  }
+  if (value === 'daylight' || value === 'dusk') {
     return value;
   }
   return null;

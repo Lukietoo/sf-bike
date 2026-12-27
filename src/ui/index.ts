@@ -126,7 +126,7 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
             <div><dt>S / ↓ / Space</dt><dd>Brake</dd></div>
             <div><dt>A D / ← →</dt><dd>Steer</dd></div>
             <div><dt>Shift</dt><dd>Sprint</dd></div>
-            <div><dt>C</dt><dd>Toggle camera</dd></div>
+            <div><dt>V</dt><dd>Toggle camera</dd></div>
             <div><dt>B</dt><dd>Bike bell</dd></div>
             <div><dt>Mouse drag</dt><dd>Look around</dd></div>
             <div><dt>H</dt><dd>Clean HUD</dd></div>

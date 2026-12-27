@@ -56,6 +56,6 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 
 /** Ask the existing bike input controller to toggle camera without changing main.ts. */
 export function requestCameraToggle(): void {
-  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC', bubbles: true }));
-  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyC', bubbles: true }));
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV', bubbles: true }));
+  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyV', bubbles: true }));
 }
