@@ -75,8 +75,20 @@ describe('bike camera', () => {
     }
 
     expect(camera.position.y).toBeGreaterThan(bike.position.y + 1.1);
+    expect(camera.near).toBeLessThanOrEqual(0.08);
     const look = camera.getWorldDirection(camera.position.clone());
     expect(look.z).toBeGreaterThan(0.4);
+  });
+
+  it('places the first-person eye above the rider helmet and behind the bars', () => {
+    const camera = new PerspectiveCamera(BASE_FOV, 1.6, 0.12, 12000);
+    const bike = createBikeState({ x: 0, y: 6, z: 0 }, 0);
+    bike.cameraMode = 'firstPerson';
+    snapCamera(camera, bike);
+
+    expect(camera.position.y).toBeGreaterThan(bike.position.y + 1.45);
+    expect(camera.position.z).toBeLessThan(bike.position.z - 0.18);
+    expect(camera.near).toBeCloseTo(0.08, 5);
   });
 
   it('orbits the chase camera when look yaw and pitch change', () => {

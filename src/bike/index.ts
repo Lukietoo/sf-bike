@@ -46,6 +46,7 @@ export function createBike(scene: Scene, position: Vec3, heading: number): BikeR
       });
       visual.setFirstPerson(state.cameraMode === 'firstPerson');
       syncVisual(visual.root, state);
+      visual.syncAfterMove();
       updateBikeAudio({
         speed: state.speed,
         pedal: input.pedal,
@@ -71,17 +72,20 @@ export function createBike(scene: Scene, position: Vec3, heading: number): BikeR
       });
       visual.setFirstPerson(state.cameraMode === 'firstPerson');
       syncVisual(visual.root, state);
+      visual.syncAfterMove();
       updateBikeAudio({ speed: 0, pedal: 0, pedalBlend: 0 });
     },
     toggleCamera() {
       state.cameraMode = nextCameraMode(state.cameraMode);
       visual.setFirstPerson(state.cameraMode === 'firstPerson');
+      visual.syncAfterMove();
     },
     applyCamera(camera: unknown, dt: number) {
       applyBikeCamera(camera as PerspectiveCamera, state, dt);
     },
     setFirstPersonVisible(visible: boolean) {
-      visual.body.visible = visible;
+      visual.setFirstPerson(!visible);
+      visual.syncAfterMove();
     },
   };
 }

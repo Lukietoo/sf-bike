@@ -144,6 +144,7 @@ export function createRiderVisual(): RiderVisual {
   const skull = new Mesh(new SphereGeometry(0.095, 12, 10), skinMat);
   const helmet = new Mesh(new SphereGeometry(0.112, 12, 10), helmetMat);
   helmet.name = 'bike-rider-helmet';
+  helmet.frustumCulled = false;
   helmet.scale.set(1.02, 0.92, 1.08);
   helmet.position.set(0, 0.03, -0.01);
   const visor = new Mesh(new BoxGeometry(0.12, 0.028, 0.05), visorMat);
@@ -224,6 +225,10 @@ export function createRiderVisual(): RiderVisual {
       root.visible = visible;
       head.visible = visible;
       torso.visible = visible;
+      helmet.visible = visible;
+      root.traverse((node) => {
+        node.visible = visible;
+      });
     },
     update,
   };

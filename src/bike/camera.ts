@@ -135,9 +135,9 @@ export function applyBikeCamera(camera: PerspectiveCamera, bike: BikeState, dt: 
 
   if (firstPerson) {
     desired.set(
-      bike.position.x - forwardX * 0.18 + rightX * (bob.sway + ride.lean * 0.03),
-      bike.position.y + 1.42 + bob.y + ride.pitch * 0.03,
-      bike.position.z - forwardZ * 0.18 + rightZ * (bob.sway + ride.lean * 0.03),
+      bike.position.x - forwardX * 0.22 + rightX * (bob.sway + ride.lean * 0.03),
+      bike.position.y + 1.48 + bob.y + ride.pitch * 0.03,
+      bike.position.z - forwardZ * 0.22 + rightZ * (bob.sway + ride.lean * 0.03),
     );
     const lookDistance = 12;
     const basePitch = Math.atan2(-0.16, 12.18);
@@ -190,7 +190,7 @@ export function applyBikeCamera(camera: PerspectiveCamera, bike: BikeState, dt: 
   const targetFov = targetFovForSpeed(bike.speed, bike.grade);
   rig.fov += (targetFov - rig.fov) * (1 - Math.exp(-3.4 * Math.max(step, 1 / 120)));
   camera.fov = rig.fov;
-  camera.near = 0.12;
+  camera.near = firstPerson ? 0.08 : 0.12;
   camera.far = 12000;
   camera.updateProjectionMatrix();
 }
