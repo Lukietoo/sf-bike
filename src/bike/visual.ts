@@ -11,6 +11,7 @@ import {
   type Object3D,
 } from 'three';
 import { WHEEL_RADIUS, advanceWheelAngle } from './physics';
+import { createRiderVisual, type RiderVisual } from './rider';
 
 export interface BikeVisualPose {
   speed: number;
@@ -111,6 +112,7 @@ export function createBikeVisual(): BikeVisual {
   body.add(seatPost, saddle, saddleNose);
 
   const crank = new Group();
+  crank.name = 'bike-crank';
   crank.position.set(0, 0.34, -0.04);
   const chainring = new Mesh(new TorusGeometry(0.09, 0.01, 8, 18), darkMetalMat);
   chainring.rotation.y = Math.PI / 2;
@@ -174,6 +176,9 @@ export function createBikeVisual(): BikeVisual {
   fork.add(handlebars);
   cockpit.add(fork);
 
+  const rider: RiderVisual = createRiderVisual();
+  body.add(rider.root);
+
   pose.add(body);
   pose.add(cockpit);
 
@@ -192,6 +197,13 @@ export function createBikeVisual(): BikeVisual {
     pose.rotation.z = next.lean;
     pose.rotation.x = -next.pitch;
     crank.rotation.x = next.pedalPhase;
+    rider.update({
+      pedalPhase: next.pedalPhase,
+      cadence: next.cadence,
+      lean: next.lean,
+      steerAngle: next.steerAngle,
+      speed: next.speed,
+    });
     if (firstPerson) {
       cockpit.position.set(0, 0.26, 0.0);
       cockpit.scale.setScalar(1);
@@ -211,6 +223,7 @@ export function createBikeVisual(): BikeVisual {
     setFirstPerson(nextFirstPerson: boolean) {
       firstPerson = nextFirstPerson;
       body.visible = !firstPerson;
+      rider.setVisible(!firstPerson);
       frontAssembly.visible = !firstPerson;
       cockpit.visible = true;
       handlebars.visible = true;
