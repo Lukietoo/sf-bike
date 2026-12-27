@@ -3,6 +3,7 @@ import { SF_ORIGIN } from './constants';
 import { createFallbackWorld, type FallbackWorld } from './fallback';
 import { getLandmark, landmarkEnu, nearestLandmark } from './landmarks';
 import { createSkyRig, type SkyRig } from './sky';
+import { createTerrainSmoother } from './terrainFilter';
 import { sampleWorldTerrain } from './terrainQuery';
 import { createPhotorealisticTiles, type PhotorealisticTiles } from './tiles';
 import type { Landmark, LandmarkPose, TerrainHit, WorldRuntime, WorldState } from '../types';
@@ -23,6 +24,7 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
   const sky: SkyRig = createSkyRig(scene, renderer);
   const fallback: FallbackWorld = createFallbackWorld();
   scene.add(fallback.group);
+  const smoother = createTerrainSmoother();
 
   let tiles: PhotorealisticTiles | null = null;
   let apiKey = options.apiKey;
@@ -49,17 +51,19 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
     state.tilesReady = false;
     state.attributions = [];
     state.statusMessage = message;
+    smoother.reset();
   };
 
   const activateTiles = (key: string) => {
     try {
       tiles = createPhotorealisticTiles(key, renderer);
       scene.add(tiles.group);
-      fallback.group.visible = false;
+      fallback.group.visible = true;
       state.mode = 'photorealistic';
       state.apiKeyConfigured = true;
       state.tilesReady = false;
-      state.statusMessage = 'Streaming Google Photorealistic 3D Tiles…';
+      state.statusMessage = 'Connecting to Google Photorealistic 3D Tiles…';
+      smoother.reset();
     } catch (error) {
       const detail = error instanceof Error ? error.message : 'Unknown tile loader error';
       activateFallback(`Photorealistic tiles failed to start (${detail}). Using fallback terrain.`);
@@ -75,24 +79,39 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
       return state;
     },
     update(camera, webglRenderer) {
+      sky.update(camera as Camera);
+
       if (!tiles) {
         return;
       }
 
       tiles.update(camera as Camera, webglRenderer as WebGLRenderer);
-      const attributions = tiles.getAttributions();
-      state.attributions = attributions;
-      const loaded = tiles.renderer.visibleTiles.size > 0;
-      state.tilesReady = loaded;
-      state.statusMessage = loaded ? null : 'Streaming Google Photorealistic 3D Tiles…';
+      state.attributions = tiles.getAttributions();
+      const loadState = tiles.getLoadState();
+      state.tilesReady = loadState.ready;
+      state.statusMessage = tiles.getStatusMessage();
+
+      if (loadState.ready) {
+        fallback.group.visible = false;
+      } else {
+        fallback.group.visible = true;
+      }
+
+      if (tiles.retriesExhausted()) {
+        fallback.group.visible = true;
+        state.mode = 'fallback';
+        state.tilesReady = false;
+        state.statusMessage = tiles.getStatusMessage();
+      }
     },
     sampleTerrain(x, z): TerrainHit | null {
-      return sampleWorldTerrain(
+      const hit = sampleWorldTerrain(
         x,
         z,
         tiles?.group ?? null,
         fallback.group.visible ? fallback.group : null,
       );
+      return smoother.smooth(hit, x, z);
     },
     getLandmarkPose(id): LandmarkPose | null {
       const landmark = getLandmark(id);
@@ -106,6 +125,7 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
         tiles?.group ?? null,
         fallback.group,
       );
+      smoother.reset();
       return {
         position: { x: point.x, y: sampled.height, z: point.z },
         heading: landmark.heading,

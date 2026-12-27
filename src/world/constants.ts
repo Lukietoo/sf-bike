@@ -11,5 +11,6 @@ export const WGS84_A = 6378137;
 export const WGS84_F = 1 / 298.257223563;
 export const WGS84_E2 = WGS84_F * (2 - WGS84_F);
 
-export const FALLBACK_WORLD_SIZE = 20000;
-export const FALLBACK_WORLD_SEGMENTS = 200;
+/** Expanded so Lands End, Sutro Baths, and Hawk Hill sit inside the fallback mesh. */
+export const FALLBACK_WORLD_SIZE = 24000;
+export const FALLBACK_WORLD_SEGMENTS = 280;

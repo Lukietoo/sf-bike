@@ -1,11 +1,16 @@
 import { Raycaster, Vector3, type Object3D } from 'three';
 import { sampleFallbackTerrain } from './fallbackTerrain';
+import {
+  TERRAIN_FOOTPRINT_OFFSETS,
+  filterTerrainProbes,
+  type TerrainProbe,
+} from './terrainFilter';
 import type { TerrainHit, TerrainSource } from '../types';
 
 const raycaster = new Raycaster();
 const origin = new Vector3();
 const down = new Vector3(0, -1, 0);
-const normalMatrix = new Vector3();
+const worldNormal = new Vector3();
 
 export function raycastTerrain(
   target: Object3D,
@@ -24,17 +29,40 @@ export function raycastTerrain(
     return null;
   }
 
-  normalMatrix.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();
-  if (normalMatrix.y < 0) {
-    normalMatrix.multiplyScalar(-1);
+  worldNormal.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();
+  if (worldNormal.y < 0) {
+    worldNormal.multiplyScalar(-1);
   }
 
   return {
     point: { x: hit.point.x, y: hit.point.y, z: hit.point.z },
-    normal: { x: normalMatrix.x, y: normalMatrix.y, z: normalMatrix.z },
+    normal: { x: worldNormal.x, y: worldNormal.y, z: worldNormal.z },
     height: hit.point.y,
     source,
   };
+}
+
+export function probeTerrainFootprint(
+  target: Object3D,
+  x: number,
+  z: number,
+  source: TerrainSource,
+): TerrainProbe[] {
+  return TERRAIN_FOOTPRINT_OFFSETS.map(([dx, dz]) => ({
+    x: x + dx,
+    z: z + dz,
+    hit: raycastTerrain(target, x + dx, z + dz, source),
+  }));
+}
+
+export function sampleFilteredTerrain(
+  target: Object3D,
+  x: number,
+  z: number,
+  source: TerrainSource,
+): TerrainHit | null {
+  const probes = probeTerrainFootprint(target, x, z, source);
+  return filterTerrainProbes(probes, x, z, source);
 }
 
 export function sampleWorldTerrain(
@@ -44,14 +72,14 @@ export function sampleWorldTerrain(
   fallbackRoot: Object3D | null,
 ): TerrainHit {
   if (tilesRoot) {
-    const tileHit = raycastTerrain(tilesRoot, x, z, 'tiles');
+    const tileHit = sampleFilteredTerrain(tilesRoot, x, z, 'tiles');
     if (tileHit) {
       return tileHit;
     }
   }
 
   if (fallbackRoot) {
-    const fallbackHit = raycastTerrain(fallbackRoot, x, z, 'fallback');
+    const fallbackHit = sampleFilteredTerrain(fallbackRoot, x, z, 'fallback');
     if (fallbackHit) {
       return fallbackHit;
     }
