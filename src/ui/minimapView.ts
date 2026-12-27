@@ -2,12 +2,15 @@ import type { GeoPoint, Landmark, Vec3 } from '../types';
 import {
   appendTrailPoint,
   coastlineLocal,
+  goldenGateSpanLocal,
+  marinCoastlineLocal,
   createFollowLayout,
   createMinimapLayout,
   createTrailState,
   headingArrowPoints,
   hitTestLandmark,
   landmarkPins,
+  placeLandmarkLabels,
   projectToMap,
   riderMapPose,
   type LandmarkPin,
@@ -79,6 +82,7 @@ export function createMapView(
       expandedCanvas.clientHeight || 720,
       lastOrigin,
       36,
+      lastLandmarks,
     );
     return landmarkPins(lastLandmarks, layout, lastOrigin, { clampOffscreen: false });
   };
@@ -218,7 +222,7 @@ function paintMap(
   const layout: MinimapLayout =
     options.mode === 'radar'
       ? createFollowLayout(width, height, options.position, options.origin, 1200, 10)
-      : createMinimapLayout(width, height, options.origin, 36);
+      : createMinimapLayout(width, height, options.origin, 36, options.landmarks);
 
   ctx.save();
   if (options.mode === 'radar') {
@@ -248,6 +252,33 @@ function paintMap(
     ctx.stroke();
   }
 
+  const marin = marinCoastlineLocal(options.origin).map((point) => projectToMap(point.x, point.z, layout));
+  if (marin.length > 0) {
+    ctx.beginPath();
+    ctx.moveTo(marin[0]!.x, marin[0]!.y);
+    for (let i = 1; i < marin.length; i += 1) {
+      ctx.lineTo(marin[i]!.x, marin[i]!.y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = options.mode === 'radar' ? '#1b3a32' : '#1a3830';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(186, 230, 214, 0.7)';
+    ctx.lineWidth = options.mode === 'radar' ? 1.4 : 2;
+    ctx.stroke();
+  }
+
+  const span = goldenGateSpanLocal(options.origin).map((point) => projectToMap(point.x, point.z, layout));
+  if (span.length > 1) {
+    ctx.beginPath();
+    ctx.moveTo(span[0]!.x, span[0]!.y);
+    for (let i = 1; i < span.length; i += 1) {
+      ctx.lineTo(span[i]!.x, span[i]!.y);
+    }
+    ctx.strokeStyle = '#d97757';
+    ctx.lineWidth = options.mode === 'radar' ? 2 : 3;
+    ctx.stroke();
+  }
+
   const pins = landmarkPins(options.landmarks, layout, options.origin, {
     clampOffscreen: options.mode === 'radar',
   });
@@ -259,11 +290,15 @@ function paintMap(
     ctx.fillStyle = active ? '#f4c15d' : '#f07a3a';
     ctx.arc(pin.map.x, pin.map.y, options.mode === 'radar' ? 3.4 : active ? 7 : 5.5, 0, Math.PI * 2);
     ctx.fill();
+  }
 
-    if (options.mode === 'expanded') {
+  if (options.mode === 'expanded') {
+    const labels = placeLandmarkLabels(pins, layout);
+    ctx.font = '600 13px "Avenir Next", "Segoe UI", sans-serif';
+    for (const label of labels) {
+      const active = options.hoverId === label.id;
       ctx.fillStyle = active ? '#fde68a' : '#eef4f8';
-      ctx.font = '600 13px "Avenir Next", "Segoe UI", sans-serif';
-      ctx.fillText(pin.name, pin.map.x + 10, pin.map.y + 4);
+      ctx.fillText(label.text, label.x, label.y + 11);
     }
   }
 

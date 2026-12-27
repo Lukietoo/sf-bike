@@ -5,6 +5,10 @@ import {
   appendTrailPoint,
   boundsFromPoints,
   coastlineLocal,
+  labelsOverlap,
+  marinCoastlineLocal,
+  placeLandmarkLabels,
+  pointInPolygon,
   createFollowLayout,
   createMinimapLayout,
   createTrailState,
@@ -66,14 +70,32 @@ describe('map projection helpers', () => {
   });
 
   it('keeps every landmark on the expanded San Francisco map', () => {
-    const layout = createMinimapLayout(720, 640, SF_UI_ORIGIN, 36);
+    const layout = createMinimapLayout(720, 640, SF_UI_ORIGIN, 36, LANDMARKS);
     const pins = landmarkPins(LANDMARKS, layout, SF_UI_ORIGIN, { clampOffscreen: false });
     expect(pins).toHaveLength(LANDMARKS.length);
+    expect(LANDMARKS.length).toBeGreaterThanOrEqual(11);
     for (const pin of pins) {
       expect(pin.map.x).toBeGreaterThan(0);
       expect(pin.map.x).toBeLessThan(layout.width);
       expect(pin.map.y).toBeGreaterThan(0);
       expect(pin.map.y).toBeLessThan(layout.height);
+    }
+  });
+
+  it('places Hawk Hill on the Marin Headlands silhouette', () => {
+    const hawkHill = LANDMARKS.find((landmark) => landmark.id === 'hawk-hill')!;
+    expect(pointInPolygon(landmarkLocal(hawkHill), marinCoastlineLocal())).toBe(true);
+  });
+
+  it('places expanded-map labels without overlapping', () => {
+    const layout = createMinimapLayout(840, 640, SF_UI_ORIGIN, 36, LANDMARKS);
+    const pins = landmarkPins(LANDMARKS, layout, SF_UI_ORIGIN, { clampOffscreen: false });
+    const labels = placeLandmarkLabels(pins, layout);
+    expect(labels).toHaveLength(LANDMARKS.length);
+    for (let i = 0; i < labels.length; i += 1) {
+      for (let j = i + 1; j < labels.length; j += 1) {
+        expect(labelsOverlap(labels[i]!, labels[j]!)).toBe(false);
+      }
     }
   });
 
@@ -87,7 +109,7 @@ describe('map projection helpers', () => {
   });
 
   it('hit-tests expanded-map landmark pins for teleport clicks', () => {
-    const layout = createMinimapLayout(720, 640, SF_UI_ORIGIN, 36);
+    const layout = createMinimapLayout(720, 640, SF_UI_ORIGIN, 36, LANDMARKS);
     const pins = landmarkPins(LANDMARKS, layout, SF_UI_ORIGIN, { clampOffscreen: false });
     const target = pins.find((pin) => pin.id === 'lombard')!;
     expect(hitTestLandmark(pins, target.map.x + 2, target.map.y - 1, 16)?.id).toBe('lombard');

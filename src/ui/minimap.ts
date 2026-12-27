@@ -40,14 +40,15 @@ export interface MinimapLayout {
 
 /** Simplified San Francisco peninsula coastline, clockwise from the Golden Gate. */
 export const SF_COASTLINE: ReadonlyArray<readonly [lat: number, lon: number]> = [
-  [37.8084, -122.4756],
-  [37.8036, -122.4668],
-  [37.8028, -122.4564],
-  [37.8052, -122.4472],
-  [37.8068, -122.4376],
-  [37.8082, -122.4292],
-  [37.8074, -122.4216],
-  [37.8092, -122.4152],
+  [37.8102, -122.4774],
+  [37.8068, -122.4688],
+  [37.8056, -122.4646],
+  [37.8048, -122.4564],
+  [37.8068, -122.4472],
+  [37.8082, -122.4376],
+  [37.8088, -122.4292],
+  [37.8094, -122.4216],
+  [37.8096, -122.4152],
   [37.8076, -122.4094],
   [37.8038, -122.4036],
   [37.7992, -122.3978],
@@ -74,18 +75,38 @@ export const SF_COASTLINE: ReadonlyArray<readonly [lat: number, lon: number]> = 
   [37.7086, -122.4348],
   [37.7098, -122.4566],
   [37.7114, -122.4788],
-  [37.7148, -122.4964],
-  [37.7226, -122.5062],
-  [37.7348, -122.5094],
-  [37.7486, -122.5112],
-  [37.7624, -122.5118],
-  [37.7748, -122.5106],
-  [37.7846, -122.5072],
-  [37.7912, -122.4996],
-  [37.7958, -122.4904],
-  [37.8006, -122.4828],
-  [37.8052, -122.4782],
-  [37.8084, -122.4756],
+  [37.7148, -122.4988],
+  [37.7226, -122.5104],
+  [37.7348, -122.5148],
+  [37.7486, -122.5162],
+  [37.7624, -122.5166],
+  [37.7748, -122.5154],
+  [37.7822, -122.5142],
+  [37.7888, -122.5088],
+  [37.7946, -122.5002],
+  [37.8002, -122.4904],
+  [37.8054, -122.4828],
+  [37.8102, -122.4774],
+];
+
+/** Marin Headlands silhouette north of the Golden Gate, including Hawk Hill. */
+export const SF_MARIN_COASTLINE: ReadonlyArray<readonly [lat: number, lon: number]> = [
+  [37.8348, -122.4782],
+  [37.8372, -122.4904],
+  [37.8354, -122.5048],
+  [37.8296, -122.5136],
+  [37.8218, -122.5102],
+  [37.8168, -122.4986],
+  [37.8186, -122.4864],
+  [37.8254, -122.4788],
+  [37.8348, -122.4782],
+];
+
+/** Thin Golden Gate span so the bridge landmark sits on the crossing. */
+export const GOLDEN_GATE_SPAN: ReadonlyArray<readonly [lat: number, lon: number]> = [
+  [37.8088, -122.4772],
+  [37.8174, -122.4784],
+  [37.8268, -122.4792],
 ];
 
 export const DEFAULT_TELEPORT_THRESHOLD_METERS = 40;
@@ -95,6 +116,34 @@ export const FOLLOW_VIEW_SPAN_METERS = 3400;
 
 export function coastlineLocal(origin: GeoPoint = SF_UI_ORIGIN): Array<{ x: number; z: number }> {
   return SF_COASTLINE.map(([lat, lon]) => geodeticToLocal(lat, lon, origin));
+}
+
+export function marinCoastlineLocal(origin: GeoPoint = SF_UI_ORIGIN): Array<{ x: number; z: number }> {
+  return SF_MARIN_COASTLINE.map(([lat, lon]) => geodeticToLocal(lat, lon, origin));
+}
+
+export function goldenGateSpanLocal(origin: GeoPoint = SF_UI_ORIGIN): Array<{ x: number; z: number }> {
+  return GOLDEN_GATE_SPAN.map(([lat, lon]) => geodeticToLocal(lat, lon, origin));
+}
+
+export function pointInPolygon(
+  point: { x: number; z: number },
+  polygon: ReadonlyArray<{ x: number; z: number }>,
+): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+    const xi = polygon[i]!.x;
+    const zi = polygon[i]!.z;
+    const xj = polygon[j]!.x;
+    const zj = polygon[j]!.z;
+    const intersects =
+      zi > point.z !== zj > point.z &&
+      point.x < ((xj - xi) * (point.z - zi)) / (zj - zi) + xi;
+    if (intersects) {
+      inside = !inside;
+    }
+  }
+  return inside;
 }
 
 export function boundsFromPoints(
@@ -126,12 +175,18 @@ export function createMinimapLayout(
   height: number,
   origin: GeoPoint = SF_UI_ORIGIN,
   padding = 14,
+  landmarks: readonly Landmark[] = [],
 ): MinimapLayout {
+  const points = [
+    ...coastlineLocal(origin),
+    ...marinCoastlineLocal(origin),
+    ...landmarks.map((landmark) => landmarkLocal(landmark, origin)),
+  ];
   return {
     width,
     height,
     padding,
-    bounds: boundsFromPoints(coastlineLocal(origin)),
+    bounds: boundsFromPoints(points),
   };
 }
 
@@ -294,6 +349,86 @@ export function landmarkPins(
       map: clampOffscreen && pinIsOffscreen(projected, layout) ? clampPinToMap(projected, layout) : projected,
     };
   });
+}
+
+export interface LabelPlacement {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export function estimateLabelWidth(name: string): number {
+  return Math.max(54, name.length * 7.1);
+}
+
+export function labelsOverlap(a: LabelPlacement, b: LabelPlacement, gap = 3): boolean {
+  return !(
+    a.x + a.width + gap <= b.x ||
+    b.x + b.width + gap <= a.x ||
+    a.y + a.height + gap <= b.y ||
+    b.y + b.height + gap <= a.y
+  );
+}
+
+export function placeLandmarkLabels(
+  pins: readonly LandmarkPin[],
+  layout: MinimapLayout,
+): LabelPlacement[] {
+  const placed: LabelPlacement[] = [];
+  const offsets = [
+    { dx: 10, dy: -7 },
+    { dx: 10, dy: 8 },
+    { dx: -10, dy: -7, alignRight: true },
+    { dx: -10, dy: 8, alignRight: true },
+    { dx: 10, dy: -20 },
+    { dx: 10, dy: 20 },
+    { dx: -10, dy: -20, alignRight: true },
+    { dx: -10, dy: 20, alignRight: true },
+  ];
+
+  for (const pin of pins) {
+    const width = estimateLabelWidth(pin.name);
+    const height = 14;
+    let chosen: LabelPlacement | null = null;
+
+    for (const offset of offsets) {
+      const x = offset.alignRight ? pin.map.x + offset.dx - width : pin.map.x + offset.dx;
+      const y = pin.map.y + offset.dy;
+      const candidate: LabelPlacement = {
+        id: pin.id,
+        text: pin.name,
+        x,
+        y,
+        width,
+        height,
+      };
+      const onCanvas =
+        candidate.x >= 6 &&
+        candidate.y >= 6 &&
+        candidate.x + candidate.width <= layout.width - 6 &&
+        candidate.y + candidate.height <= layout.height - 6;
+      if (onCanvas && placed.every((other) => !labelsOverlap(candidate, other))) {
+        chosen = candidate;
+        break;
+      }
+    }
+
+    placed.push(
+      chosen ?? {
+        id: pin.id,
+        text: pin.name,
+        x: Math.min(layout.width - width - 6, Math.max(6, pin.map.x + 10)),
+        y: Math.min(layout.height - height - 6, Math.max(6, pin.map.y - 7)),
+        width,
+        height,
+      },
+    );
+  }
+
+  return placed;
 }
 
 export function hitTestLandmark(
