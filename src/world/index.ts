@@ -1,6 +1,17 @@
 import { Scene, type Camera, type WebGLRenderer } from 'three';
+import {
+  ATMOSPHERE_EVENT,
+  atmosphereEventTarget,
+  parseAtmosphereEventDetail,
+  writeAtmospherePreset,
+} from './atmosphere';
 import { SF_ORIGIN } from './constants';
 import { createFallbackWorld, type FallbackWorld } from './fallback';
+import {
+  applyFallbackWorldVisibility,
+  fallbackRootForSampling,
+  shouldShowFallbackWorld,
+} from './handoff';
 import { getLandmark, landmarkEnu, nearestLandmark } from './landmarks';
 import { createSkyRig, type SkyRig } from './sky';
 import { createTerrainSmoother } from './terrainFilter';
@@ -12,6 +23,13 @@ export { LANDMARKS, getLandmark, nearestLandmark } from './landmarks';
 export { geodeticToEnu, enuToGeodetic, geodeticToEcef, ecefToGeodetic } from './coordinates';
 export { sampleFallbackHeight, sampleFallbackTerrain } from './fallbackTerrain';
 export { SF_ORIGIN } from './constants';
+export {
+  ATMOSPHERE_EVENT,
+  ATMOSPHERE_PRESET_IDS,
+  ATMOSPHERE_STORAGE_KEY,
+  DEFAULT_ATMOSPHERE,
+  readAtmospherePreset,
+} from './atmosphere';
 
 export interface CreateWorldOptions {
   scene: Scene;
@@ -40,17 +58,28 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
       : 'Procedural San Francisco fallback — add a Map Tiles API key for photorealistic 3D.',
   };
 
+  const syncFallbackVisibility = (retriesExhausted = false) => {
+    applyFallbackWorldVisibility(
+      fallback.group,
+      shouldShowFallbackWorld({
+        mode: state.mode,
+        tilesReady: state.tilesReady,
+        retriesExhausted,
+      }),
+    );
+  };
+
   const activateFallback = (message: string | null) => {
     if (tiles) {
       scene.remove(tiles.group);
       tiles.dispose();
       tiles = null;
     }
-    fallback.group.visible = true;
     state.mode = 'fallback';
     state.tilesReady = false;
     state.attributions = [];
     state.statusMessage = message;
+    syncFallbackVisibility();
     smoother.reset();
   };
 
@@ -58,11 +87,11 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
     try {
       tiles = createPhotorealisticTiles(key, renderer);
       scene.add(tiles.group);
-      fallback.group.visible = true;
       state.mode = 'photorealistic';
       state.apiKeyConfigured = true;
       state.tilesReady = false;
       state.statusMessage = 'Connecting to Google Photorealistic 3D Tiles…';
+      syncFallbackVisibility();
       smoother.reset();
     } catch (error) {
       const detail = error instanceof Error ? error.message : 'Unknown tile loader error';
@@ -70,8 +99,22 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
     }
   };
 
+  const onAtmosphere = (event: Event) => {
+    const preset = parseAtmosphereEventDetail((event as CustomEvent).detail);
+    if (!preset) {
+      return;
+    }
+    sky.applyAtmosphere(preset);
+    writeAtmospherePreset(preset);
+  };
+
+  const eventTarget = atmosphereEventTarget();
+  eventTarget?.addEventListener(ATMOSPHERE_EVENT, onAtmosphere);
+
   if (apiKey) {
     activateTiles(apiKey);
+  } else {
+    syncFallbackVisibility();
   }
 
   return {
@@ -82,6 +125,7 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
       sky.update(camera as Camera);
 
       if (!tiles) {
+        syncFallbackVisibility();
         return;
       }
 
@@ -91,25 +135,22 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
       state.tilesReady = loadState.ready;
       state.statusMessage = tiles.getStatusMessage();
 
-      if (loadState.ready) {
-        fallback.group.visible = false;
-      } else {
-        fallback.group.visible = true;
-      }
-
       if (tiles.retriesExhausted()) {
-        fallback.group.visible = true;
         state.mode = 'fallback';
         state.tilesReady = false;
         state.statusMessage = tiles.getStatusMessage();
+        syncFallbackVisibility(true);
+        return;
       }
+
+      syncFallbackVisibility();
     },
     sampleTerrain(x, z): TerrainHit | null {
       const hit = sampleWorldTerrain(
         x,
         z,
         tiles?.group ?? null,
-        fallback.group.visible ? fallback.group : null,
+        fallbackRootForSampling(fallback.group),
       );
       return smoother.smooth(hit, x, z);
     },
@@ -123,7 +164,7 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
         point.x,
         point.z,
         tiles?.group ?? null,
-        fallback.group,
+        fallbackRootForSampling(fallback.group),
       );
       smoother.reset();
       return {
@@ -144,6 +185,7 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
       activateTiles(apiKey);
     },
     dispose() {
+      eventTarget?.removeEventListener(ATMOSPHERE_EVENT, onAtmosphere);
       activateFallback(null);
       scene.remove(fallback.group);
       fallback.dispose();
