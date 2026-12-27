@@ -1,4 +1,5 @@
 import { geodeticToEnu } from './coordinates';
+import { isNamedCyclingCorridor } from './fallbackRoads';
 import type { TerrainHit, Vec3 } from '../types';
 
 interface Hill {
@@ -246,7 +247,7 @@ export function classifyFallbackSurface(x: number, z: number): SurfaceKind {
     return 'park';
   }
 
-  if (isFallbackRoad(x, z) && ground >= 1.2) {
+  if ((isFallbackRoad(x, z) || isNamedCyclingCorridor(x, z)) && ground >= 1.2) {
     return 'road';
   }
   if (ground > 55) {

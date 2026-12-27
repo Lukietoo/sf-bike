@@ -5,7 +5,6 @@ import {
   CanvasTexture,
   CatmullRomCurve3,
   Color,
-  ConeGeometry,
   CylinderGeometry,
   DoubleSide,
   Group,
@@ -19,6 +18,8 @@ import {
   Vector3,
 } from 'three';
 import { FALLBACK_WORLD_SEGMENTS, FALLBACK_WORLD_SIZE } from './constants';
+import { createNamedRoadCorridors } from './fallbackRoadMeshes';
+import { createFallbackSilhouettes, disableDecorativeRaycast } from './fallbackSilhouettes';
 import {
   GOLDEN_GATE_DECK_HEIGHT,
   GOLDEN_GATE_DECK_THICKNESS,
@@ -46,14 +47,18 @@ export interface FallbackWorld {
 
 const INTERNATIONAL_ORANGE = 0xc7462c;
 
-function createGroundTexture(): CanvasTexture {
+function createGroundTexture(): CanvasTexture | null {
+  if (typeof document === 'undefined') {
+    return null;
+  }
+
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    throw new Error('Unable to create fallback ground texture.');
+    return null;
   }
 
   ctx.fillStyle = '#8b9078';
@@ -70,13 +75,6 @@ function createGroundTexture(): CanvasTexture {
   texture.repeat.set(56, 56);
   texture.anisotropy = 4;
   return texture;
-}
-
-function disableRaycast(object: { raycast: Mesh['raycast']; traverse?: Group['traverse'] }): void {
-  object.raycast = () => {};
-  object.traverse?.((child) => {
-    child.raycast = () => {};
-  });
 }
 
 function createGroundMesh(): Mesh {
@@ -107,10 +105,11 @@ function createGroundMesh(): Mesh {
   geometry.setAttribute('color', new BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
 
+  const texture = createGroundTexture();
   const ground = new Mesh(
     geometry,
     new MeshStandardMaterial({
-      map: createGroundTexture(),
+      map: texture,
       vertexColors: true,
       color: new Color(0xffffff),
       roughness: 0.92,
@@ -137,7 +136,7 @@ function createWaterMesh(name: string, width: number, depth: number, x: number, 
   water.position.set(x, 0.18, z);
   water.name = name;
   water.receiveShadow = true;
-  disableRaycast(water);
+  disableDecorativeRaycast(water);
   return water;
 }
 
@@ -167,7 +166,7 @@ function addTower(group: Group, x: number, z: number, heading: number): void {
     tower.add(beam);
   }
 
-  disableRaycast(tower);
+  disableDecorativeRaycast(tower);
   group.add(tower);
 }
 
@@ -203,7 +202,7 @@ function addCable(group: Group, lateral: number): void {
     new MeshStandardMaterial({ color: INTERNATIONAL_ORANGE, roughness: 0.5, metalness: 0.18 }),
   );
   cable.castShadow = true;
-  disableRaycast(cable);
+  disableDecorativeRaycast(cable);
   group.add(cable);
 
   const hangerMaterial = new MeshStandardMaterial({ color: 0xb8432c, roughness: 0.55 });
@@ -212,7 +211,7 @@ function addCable(group: Group, lateral: number): void {
     const height = Math.max(2, point.y - GOLDEN_GATE_DECK_HEIGHT);
     const hanger = new Mesh(new CylinderGeometry(0.12, 0.12, height, 5), hangerMaterial);
     hanger.position.set(point.x, GOLDEN_GATE_DECK_HEIGHT + height / 2, point.z);
-    disableRaycast(hanger);
+    disableDecorativeRaycast(hanger);
     group.add(hanger);
   }
 }
@@ -247,7 +246,7 @@ function createGoldenGateBridge(): Group {
   roadway.rotation.y = heading;
   roadway.name = 'golden-gate-roadway';
   roadway.receiveShadow = true;
-  disableRaycast(roadway);
+  disableDecorativeRaycast(roadway);
   bridge.add(roadway);
 
   const railMaterial = new MeshStandardMaterial({ color: INTERNATIONAL_ORANGE, roughness: 0.6 });
@@ -262,7 +261,7 @@ function createGoldenGateBridge(): Group {
     const offset = side * (GOLDEN_GATE_DECK_WIDTH / 2 - 0.4);
     rail.position.x += Math.cos(heading) * offset;
     rail.position.z -= Math.sin(heading) * offset;
-    disableRaycast(rail);
+    disableDecorativeRaycast(rail);
     bridge.add(rail);
   }
 
@@ -336,7 +335,6 @@ function createRoadNetwork(): Mesh {
     addRoadPolyline(positions, indices, sampleLine(-1800, z, -10200, z, 28), 9);
   }
 
-  // Downtown / Embarcadero grid, including the local origin.
   for (let x = -4200; x <= 180; x += 96) {
     addRoadPolyline(positions, indices, sampleLine(x, -5200, x, 1600, 28), 10);
   }
@@ -369,14 +367,12 @@ function createRoadNetwork(): Mesh {
   roads.name = 'fallback-roads';
   roads.receiveShadow = true;
   roads.frustumCulled = false;
-  disableRaycast(roads);
+  disableDecorativeRaycast(roads);
   return roads;
 }
 
 function addSkyline(group: Group): void {
   const towers: Array<{ lat: number; lon: number; w: number; d: number; h: number; color: number }> = [
-    { lat: 37.7897, lon: -122.3972, w: 38, d: 38, h: 326, color: 0x8ea0b0 },
-    { lat: 37.7952, lon: -122.4028, w: 22, d: 22, h: 48, color: 0xd9dde2 },
     { lat: 37.7926, lon: -122.3969, w: 32, d: 26, h: 180, color: 0x7f8d99 },
     { lat: 37.7906, lon: -122.399, w: 24, d: 30, h: 150, color: 0x9aa7b2 },
     { lat: 37.7944, lon: -122.3996, w: 22, d: 22, h: 128, color: 0xb7c0c6 },
@@ -387,7 +383,6 @@ function addSkyline(group: Group): void {
     { lat: 37.7911, lon: -122.3954, w: 16, d: 20, h: 62, color: 0xb7a090 },
     { lat: 37.7892, lon: -122.4004, w: 20, d: 16, h: 70, color: 0x9aa3a8 },
     { lat: 37.7948, lon: -122.3988, w: 18, d: 18, h: 54, color: 0xd0c2b2 },
-    { lat: 37.7958, lon: -122.3932, w: 22, d: 16, h: 28, color: 0xcbbba8 },
     { lat: 37.7942, lon: -122.3924, w: 18, d: 14, h: 22, color: 0xb9a898 },
     { lat: 37.7966, lon: -122.3944, w: 16, d: 18, h: 34, color: 0xd5c6b4 },
   ];
@@ -401,50 +396,14 @@ function addSkyline(group: Group): void {
     mesh.position.set(point.x, sampleFallbackGroundHeight(point.x, point.z) + tower.h / 2, point.z);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    disableRaycast(mesh);
+    disableDecorativeRaycast(mesh);
     group.add(mesh);
   }
-
-  const transamerica = geodeticToEnu(37.7952, -122.4028, 0);
-  const pyramid = new Mesh(
-    new ConeGeometry(18, 212, 4),
-    new MeshStandardMaterial({ color: 0xe8eaed, roughness: 0.42, metalness: 0.12 }),
-  );
-  pyramid.position.set(
-    transamerica.x,
-    sampleFallbackGroundHeight(transamerica.x, transamerica.z) + 106,
-    transamerica.z,
-  );
-  pyramid.rotation.y = Math.PI / 4;
-  pyramid.castShadow = true;
-  disableRaycast(pyramid);
-  group.add(pyramid);
-
-  const coit = geodeticToEnu(37.8024, -122.4058, 0);
-  const coitX = coit.x + 48;
-  const coitZ = coit.z + 36;
-  const shaft = new Mesh(
-    new CylinderGeometry(5.2, 6.4, 64, 16),
-    new MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.48 }),
-  );
-  shaft.position.set(coitX, sampleFallbackGroundHeight(coitX, coitZ) + 32, coitZ);
-  shaft.castShadow = true;
-  disableRaycast(shaft);
-  group.add(shaft);
-
-  const crown = new Mesh(
-    new CylinderGeometry(6.6, 6.6, 6, 16),
-    new MeshStandardMaterial({ color: 0xf7f4ee, roughness: 0.4 }),
-  );
-  crown.position.set(coitX, sampleFallbackGroundHeight(coitX, coitZ) + 66, coitZ);
-  disableRaycast(crown);
-  group.add(crown);
 }
 
 function addNeighborhoodBlocks(group: Group): void {
   const clusters: Array<{ lat: number; lon: number; color: number }> = [
     { lat: 37.7642, lon: -122.4269, color: 0xc4a484 },
-    { lat: 37.7763, lon: -122.4347, color: 0xd7c2b0 },
     { lat: 37.8005, lon: -122.4368, color: 0xc9b7a4 },
     { lat: 37.7599, lon: -122.4148, color: 0xb08978 },
     { lat: 37.7699, lon: -122.4469, color: 0xbfae9a },
@@ -463,7 +422,7 @@ function addNeighborhoodBlocks(group: Group): void {
       block.position.set(x, sampleFallbackGroundHeight(x, z) + height / 2, z);
       block.castShadow = true;
       block.receiveShadow = true;
-      disableRaycast(block);
+      disableDecorativeRaycast(block);
       group.add(block);
     }
   }
@@ -476,6 +435,7 @@ export function createFallbackWorld(): FallbackWorld {
   const ground = createGroundMesh();
   group.add(ground);
   group.add(createRoadNetwork());
+  group.add(createNamedRoadCorridors());
 
   const bayX = shorelineX(0) + FALLBACK_WORLD_SIZE * 0.22;
   group.add(createWaterMesh('fallback-bay', FALLBACK_WORLD_SIZE * 0.48, FALLBACK_WORLD_SIZE, bayX, 0));
@@ -490,6 +450,7 @@ export function createFallbackWorld(): FallbackWorld {
   group.add(createGoldenGateBridge());
   addSkyline(group);
   addNeighborhoodBlocks(group);
+  group.add(createFallbackSilhouettes());
 
   for (const landmark of LANDMARKS) {
     const point = landmarkEnu(landmark);
@@ -512,7 +473,7 @@ export function createFallbackWorld(): FallbackWorld {
     );
     cap.position.y = 5.4;
     marker.add(cap);
-    disableRaycast(marker);
+    disableDecorativeRaycast(marker);
     group.add(marker);
   }
 

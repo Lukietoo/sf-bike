@@ -96,6 +96,8 @@ export function createPhotorealisticTiles(apiKey: string, renderer: WebGLRendere
   );
 
   tuneTilesForCycling(tiles);
+  tiles.group.name = 'photorealistic-tiles';
+  tiles.group.visible = true;
   tiles.group.matrixAutoUpdate = false;
   tiles.group.matrix.copy(new Matrix4().fromArray(ecefToEnuMatrixElements(SF_ORIGIN)));
   tiles.group.matrixWorldNeedsUpdate = true;
