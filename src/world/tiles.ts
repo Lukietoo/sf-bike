@@ -17,13 +17,51 @@ import {
 } from '3d-tiles-renderer/plugins';
 import { SF_ORIGIN } from './constants';
 import { ecefToEnuMatrixElements } from './coordinates';
+import {
+  createTileRetryController,
+  type TileRetryController,
+  type TileStreamSnapshot,
+} from './tileLoadState';
 
 export interface PhotorealisticTiles {
   renderer: TilesRenderer;
   group: Object3D;
   update(camera: Camera, renderer: WebGLRenderer): void;
   getAttributions(): string[];
+  getLoadState(): TileStreamSnapshot;
+  getStatusMessage(): string | null;
+  retriesExhausted(): boolean;
   dispose(): void;
+}
+
+const GIGABYTE = 2 ** 30;
+
+function enableTileShadows(root: Object3D): void {
+  root.traverse((object) => {
+    const mesh = object as Object3D & { isMesh?: boolean; castShadow?: boolean; receiveShadow?: boolean };
+    if (mesh.isMesh) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+    }
+  });
+}
+
+function tuneTilesForCycling(tiles: TilesRenderer): void {
+  // Google's plugin recommends 20; 15 keeps street-level detail while leaving
+  // headroom for a locked 60 fps ride camera.
+  tiles.errorTarget = 15;
+  tiles.errorFalloff = 0.28;
+  tiles.errorFalloffDensity = 0.00016;
+  tiles.maxTilesProcessed = 180;
+  tiles.loadSiblings = true;
+  tiles.loadAncestors = true;
+  tiles.parseQueue.maxJobs = 4;
+  tiles.processNodeQueue.maxJobs = 8;
+  tiles.downloadQueue.maxJobsPerOrigin = 12;
+  tiles.lruCache.maxBytesSize = 0.38 * GIGABYTE;
+  tiles.lruCache.minBytesSize = 0.22 * GIGABYTE;
+  tiles.lruCache.maxSize = 6500;
+  tiles.lruCache.minSize = 4500;
 }
 
 export function createPhotorealisticTiles(apiKey: string, renderer: WebGLRenderer): PhotorealisticTiles {
@@ -43,8 +81,13 @@ export function createPhotorealisticTiles(apiKey: string, renderer: WebGLRendere
   );
   tiles.registerPlugin(new TileCompressionPlugin());
   tiles.registerPlugin(new UpdateOnChangePlugin());
-  tiles.registerPlugin(new UnloadTilesPlugin());
-  tiles.registerPlugin(new TilesFadePlugin());
+  tiles.registerPlugin(new UnloadTilesPlugin({ bytesTarget: 0.32 * GIGABYTE }));
+  tiles.registerPlugin(
+    new TilesFadePlugin({
+      fadeDuration: 180,
+      maximumFadeOutTiles: 40,
+    }),
+  );
   tiles.registerPlugin(
     new GLTFExtensionsPlugin({
       dracoLoader,
@@ -52,19 +95,45 @@ export function createPhotorealisticTiles(apiKey: string, renderer: WebGLRendere
     }),
   );
 
-  tiles.errorTarget = 12;
+  tuneTilesForCycling(tiles);
   tiles.group.matrixAutoUpdate = false;
   tiles.group.matrix.copy(new Matrix4().fromArray(ecefToEnuMatrixElements(SF_ORIGIN)));
   tiles.group.matrixWorldNeedsUpdate = true;
+
+  const retry: TileRetryController = createTileRetryController();
+  let failuresSinceRetry = 0;
+
+  const onLoadError = (event: { tile: unknown; error: Error; url: string | URL }) => {
+    failuresSinceRetry += 1;
+    retry.noteFailure(event.tile == null, performance.now());
+  };
+  const onLoadModel = (event: { scene: Object3D }) => {
+    enableTileShadows(event.scene);
+  };
+
+  tiles.addEventListener('load-error', onLoadError);
+  tiles.addEventListener('load-model', onLoadModel);
 
   return {
     renderer: tiles,
     group: tiles.group,
     update(camera, webglRenderer) {
+      const now = performance.now();
+      if (retry.shouldRetry(now)) {
+        tiles.resetFailedTiles();
+        retry.markRetryStarted(now);
+        failuresSinceRetry = 0;
+      }
+
       camera.updateMatrixWorld();
       tiles.setResolutionFromRenderer(camera, webglRenderer);
       tiles.setCamera(camera);
       tiles.update();
+
+      retry.noteProgress(tiles.loadProgress, tiles.visibleTiles.size, failuresSinceRetry);
+      if (tiles.visibleTiles.size > 0 && failuresSinceRetry === 0) {
+        retry.markHealthy();
+      }
     },
     getAttributions() {
       return tiles
@@ -72,7 +141,18 @@ export function createPhotorealisticTiles(apiKey: string, renderer: WebGLRendere
         .map((entry) => String(entry.value ?? '').trim())
         .filter((value) => value.length > 0);
     },
+    getLoadState() {
+      return retry.snapshot;
+    },
+    getStatusMessage() {
+      return retry.statusMessage();
+    },
+    retriesExhausted() {
+      return retry.snapshot.exhausted;
+    },
     dispose() {
+      tiles.removeEventListener('load-error', onLoadError);
+      tiles.removeEventListener('load-model', onLoadModel);
       tiles.dispose();
       dracoLoader.dispose();
       ktx2Loader.dispose();
