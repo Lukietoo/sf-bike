@@ -97,6 +97,12 @@ describe('map projection helpers', () => {
         expect(labelsOverlap(labels[i]!, labels[j]!)).toBe(false);
       }
     }
+    for (const pin of pins) {
+      const label = labels.find((entry) => entry.id === pin.id)!;
+      const nearestX = Math.min(Math.max(pin.map.x, label.x), label.x + label.width);
+      const nearestY = Math.min(Math.max(pin.map.y, label.y), label.y + label.height);
+      expect(Math.hypot(nearestX - pin.map.x, nearestY - pin.map.y)).toBeLessThan(18);
+    }
   });
 
   it('centers the circular radar on the rider so a short ride stays visible', () => {

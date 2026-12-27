@@ -373,6 +373,20 @@ export function labelsOverlap(a: LabelPlacement, b: LabelPlacement, gap = 3): bo
   );
 }
 
+function crowdScore(pin: LandmarkPin, pins: readonly LandmarkPin[]): number {
+  return pins.reduce((score, other) => {
+    if (other.id === pin.id) {
+      return score;
+    }
+    const distance = Math.hypot(other.map.x - pin.map.x, other.map.y - pin.map.y);
+    return distance < 70 ? score + (70 - distance) : score;
+  }, 0);
+}
+
+function labelContainsPoint(label: LabelPlacement, x: number, y: number, pad: number): boolean {
+  return x >= label.x - pad && x <= label.x + label.width + pad && y >= label.y - pad && y <= label.y + label.height + pad;
+}
+
 export function placeLandmarkLabels(
   pins: readonly LandmarkPin[],
   layout: MinimapLayout,
@@ -380,19 +394,24 @@ export function placeLandmarkLabels(
   const placed: LabelPlacement[] = [];
   const offsets = [
     { dx: 10, dy: -7 },
-    { dx: 10, dy: 8 },
     { dx: -10, dy: -7, alignRight: true },
+    { dx: 10, dy: 8 },
     { dx: -10, dy: 8, alignRight: true },
-    { dx: 10, dy: -20 },
-    { dx: 10, dy: 20 },
-    { dx: -10, dy: -20, alignRight: true },
-    { dx: -10, dy: 20, alignRight: true },
+    { dx: -28, dy: -22 },
+    { dx: -28, dy: 10 },
+    { dx: 10, dy: -22 },
+    { dx: 10, dy: 16 },
+    { dx: -10, dy: -22, alignRight: true },
+    { dx: -10, dy: 16, alignRight: true },
   ];
 
-  for (const pin of pins) {
+  const ordered = [...pins].sort((a, b) => crowdScore(b, pins) - crowdScore(a, pins));
+
+  for (const pin of ordered) {
     const width = estimateLabelWidth(pin.name);
     const height = 14;
     let chosen: LabelPlacement | null = null;
+    let bestScore = Number.POSITIVE_INFINITY;
 
     for (const offset of offsets) {
       const x = offset.alignRight ? pin.map.x + offset.dx - width : pin.map.x + offset.dx;
@@ -410,9 +429,16 @@ export function placeLandmarkLabels(
         candidate.y >= 6 &&
         candidate.x + candidate.width <= layout.width - 6 &&
         candidate.y + candidate.height <= layout.height - 6;
-      if (onCanvas && placed.every((other) => !labelsOverlap(candidate, other))) {
+      const coversOtherPin = pins.some(
+        (other) => other.id !== pin.id && labelContainsPoint(candidate, other.map.x, other.map.y, 8),
+      );
+      if (!onCanvas || coversOtherPin || placed.some((other) => labelsOverlap(candidate, other))) {
+        continue;
+      }
+      const score = Math.hypot(candidate.x + width / 2 - pin.map.x, candidate.y + height / 2 - pin.map.y);
+      if (score < bestScore) {
         chosen = candidate;
-        break;
+        bestScore = score;
       }
     }
 
@@ -421,12 +447,14 @@ export function placeLandmarkLabels(
         id: pin.id,
         text: pin.name,
         x: Math.min(layout.width - width - 6, Math.max(6, pin.map.x + 10)),
-        y: Math.min(layout.height - height - 6, Math.max(6, pin.map.y - 7)),
+        y: Math.min(layout.height - height - 6, Math.max(6, pin.map.y - 22)),
         width,
         height,
       },
     );
   }
+
+  placed.sort((a, b) => pins.findIndex((pin) => pin.id === a.id) - pins.findIndex((pin) => pin.id === b.id));
 
   return placed;
 }
