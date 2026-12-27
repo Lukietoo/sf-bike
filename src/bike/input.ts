@@ -61,7 +61,7 @@ export function createInputController(target: Window = window): InputController 
       return;
     }
     pressed.add(event.code);
-    if (event.code === 'KeyC') {
+    if (event.code === 'KeyV' || event.code === 'KeyC') {
       cameraToggle = true;
     }
     if (event.code === 'KeyB' && !isTypingTarget(event.target)) {

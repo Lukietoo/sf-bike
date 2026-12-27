@@ -372,6 +372,8 @@ describe('settings persistence and world events', () => {
     });
 
     expect(parseAtmosphere('dusk')).toBe('dusk');
+    expect(parseAtmosphere('goldenHour')).toBe('golden-hour');
+    expect(parseAtmosphere('morningFog')).toBe('morning-fog');
     expect(parseAtmosphere('nope')).toBeNull();
     expect(readAtmosphere(store)).toBe('golden-hour');
     applyAtmosphere('morning-fog', store, target);

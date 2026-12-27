@@ -82,6 +82,20 @@ describe('bike input controller', () => {
     expect(fake.listeners.get('pointerdown')?.size ?? 0).toBe(0);
   });
 
+  it('toggles the camera on V as well as the legacy C binding', () => {
+    const fake = new FakeWindow();
+    const input = createInputController(fake as unknown as Window);
+
+    fake.dispatch('keydown', { code: 'KeyV', repeat: false, preventDefault() {} } as unknown as Event);
+    expect(input.consumeCameraToggle()).toBe(true);
+    expect(input.consumeCameraToggle()).toBe(false);
+
+    fake.dispatch('keydown', { code: 'KeyC', repeat: false, preventDefault() {} } as unknown as Event);
+    expect(input.consumeCameraToggle()).toBe(true);
+
+    input.dispose();
+  });
+
   it('orbits look from a viewport pointer drag and ignores UI targets', () => {
     const fake = new FakeWindow();
     const input = createInputController(fake as unknown as Window);
