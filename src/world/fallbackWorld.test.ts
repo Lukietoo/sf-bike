@@ -32,9 +32,13 @@ describe('fallback world silhouettes and decorative raycasts', () => {
 
     const ferry = world.group.getObjectByName('landmark-ferry-building')!;
     const place = getFallbackSilhouette('ferry-building');
-    expect(ferry.position.x).toBeCloseTo(place.x, 5);
-    expect(ferry.position.z).toBeCloseTo(place.z, 5);
-    expect(ferry.position.y).toBeCloseTo(sampleFallbackGroundHeight(place.x, place.z), 5);
+    expect(ferry.position.x).toBeCloseTo(place.x + 52, 5);
+    expect(ferry.position.z).toBeCloseTo(place.z + 78, 5);
+    const coit = world.group.getObjectByName('landmark-coit-tower')!;
+    const coitPlace = getFallbackSilhouette('coit-tower');
+    expect(Math.hypot(coit.position.x - coitPlace.x, coit.position.z - coitPlace.z)).toBeGreaterThan(90);
+    expect(ferry.position.y).toBeCloseTo(sampleFallbackGroundHeight(ferry.position.x, ferry.position.z), 5);
+    expect(Math.hypot(ferry.position.x - place.x, ferry.position.z - place.z)).toBeLessThan(110);
 
     const sutro = world.group.getObjectByName('landmark-sutro-tower')!;
     expect(sutro.position.y).toBeGreaterThan(180);

@@ -17,7 +17,7 @@ export const LANDMARKS: readonly Landmark[] = [
     lat: 37.7955,
     lon: -122.3937,
     height: 4,
-    heading: 2.55,
+    heading: 0.59,
     description: 'Ferry Building waterfront, the local ENU origin.',
   },
   {
@@ -44,7 +44,7 @@ export const LANDMARKS: readonly Landmark[] = [
     lat: 37.7544,
     lon: -122.4477,
     height: 280,
-    heading: 0.4,
+    heading: -1.38,
     description: 'Summit ridge with a city-wide overlook.',
   },
   {
@@ -53,7 +53,7 @@ export const LANDMARKS: readonly Landmark[] = [
     lat: 37.7763,
     lon: -122.4347,
     height: 68,
-    heading: Math.PI,
+    heading: Math.PI / 2,
     description: 'Painted Ladies park on the east slope.',
   },
   {
@@ -98,7 +98,7 @@ export const LANDMARKS: readonly Landmark[] = [
     lat: 37.8024,
     lon: -122.4058,
     height: 84,
-    heading: 0.94,
+    heading: 0.9,
     description: 'Telegraph Hill summit beside the white Art Deco tower.',
   },
   {

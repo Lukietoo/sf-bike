@@ -79,7 +79,7 @@ export function createNamedRoadCorridors(): Group {
   const group = new Group();
   group.name = 'fallback-named-roads';
   const colors: Record<RoadCorridor['id'], number> = {
-    embarcadero: 0x4a4e52,
+    embarcadero: 0x5a5e62,
     market: 0x3a3e44,
     lombard: 0x8a3a32,
     'golden-gate-deck': 0x2f3236,

@@ -14,6 +14,8 @@ import {
   type Material,
 } from 'three';
 import {
+  COIT_TOWER_VISUAL_OFFSET,
+  FERRY_BUILDING_VISUAL_OFFSET,
   embarcaderoPalmStations,
   embarcaderoPierStations,
   getFallbackSilhouette,
@@ -105,7 +107,9 @@ function createFerryBuilding(): Group {
   const place = getFallbackSilhouette('ferry-building');
   const group = new Group();
   group.name = 'landmark-ferry-building';
-  group.position.set(place.x, place.groundY, place.z);
+  const ferryX = place.x + FERRY_BUILDING_VISUAL_OFFSET.x;
+  const ferryZ = place.z + FERRY_BUILDING_VISUAL_OFFSET.z;
+  group.position.set(ferryX, sampleFallbackGroundHeight(ferryX, ferryZ), ferryZ);
 
   const stone = standard(0xd8cbb8, 0.7, 0.04);
   const trim = standard(0xcbbba6, 0.62, 0.05);
@@ -118,7 +122,7 @@ function createFerryBuilding(): Group {
   arcade.castShadow = true;
   for (let i = 0; i < 28; i += 1) {
     const z = -91 + i * (182 / 27);
-    dummyPosition.set(14.4, 5.2, z);
+    dummyPosition.set(-14.4, 5.2, z);
     dummyQuaternion.identity();
     dummyScale.set(1, 1, 1);
     dummyMatrix.compose(dummyPosition, dummyQuaternion, dummyScale);
@@ -127,10 +131,10 @@ function createFerryBuilding(): Group {
   arcade.instanceMatrix.needsUpdate = true;
   group.add(arcade);
 
-  addMesh(group, new BoxGeometry(16, 46, 16), stone, 0, 16 + 23, 0);
-  addMesh(group, new CylinderGeometry(5.4, 5.4, 1.2, 20), clock, 8.2, 48, 0, false).rotation.z = Math.PI / 2;
-  addMesh(group, new BoxGeometry(12, 8, 12), trim, 0, 16 + 46 + 4, 0);
-  addMesh(group, new ConeGeometry(8.4, 8, 4), trim, 0, 16 + 46 + 8 + 4, 0).rotation.y = Math.PI / 4;
+  addMesh(group, new BoxGeometry(16, 34, 16), stone, 0, 16 + 17, 0);
+  addMesh(group, new CylinderGeometry(5.4, 5.4, 1.2, 20), clock, -8.2, 40, 0, false).rotation.z = Math.PI / 2;
+  addMesh(group, new BoxGeometry(12, 7, 12), trim, 0, 16 + 34 + 3.5, 0);
+  addMesh(group, new ConeGeometry(8.4, 7, 4), trim, 0, 16 + 34 + 7 + 3.5, 0).rotation.y = Math.PI / 4;
 
   disableDecorativeRaycast(group);
   return group;
@@ -140,7 +144,9 @@ function createCoitTower(): Group {
   const place = getFallbackSilhouette('coit-tower');
   const group = new Group();
   group.name = 'landmark-coit-tower';
-  group.position.set(place.x, place.groundY, place.z);
+  const coitX = place.x + COIT_TOWER_VISUAL_OFFSET.x;
+  const coitZ = place.z + COIT_TOWER_VISUAL_OFFSET.z;
+  group.position.set(coitX, sampleFallbackGroundHeight(coitX, coitZ), coitZ);
 
   const plaster = standard(0xf3f0e8, 0.46, 0.04);
   const flute = standard(0xe7e2d6, 0.5, 0.04);
@@ -176,24 +182,33 @@ function createSutroTower(): Group {
   const red = standard(0xc4452d, 0.55, 0.16);
   const white = standard(0xf2f0ea, 0.5, 0.12);
   const steel = standard(0xd8d4cc, 0.42, 0.28);
+  const towerHeight = 156;
 
-  const legAngles = [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3];
+  const legAngles = [Math.PI / 2, Math.PI / 2 + (Math.PI * 2) / 3, Math.PI / 2 + (Math.PI * 4) / 3];
   for (const angle of legAngles) {
-    const baseX = Math.cos(angle) * 16;
-    const baseZ = Math.sin(angle) * 16;
-    const topX = Math.cos(angle) * 5.5;
-    const topZ = Math.sin(angle) * 5.5;
-    const leg = addMesh(group, new CylinderGeometry(1.15, 2.1, 92, 7), red, (baseX + topX) / 2, 46, (baseZ + topZ) / 2);
-    leg.lookAt(topX, 92, topZ);
-    leg.rotateX(Math.PI / 2);
+    for (let i = 0; i < 10; i += 1) {
+      const t = i / 9;
+      const radius = 18 - t * 12;
+      const y = 8 + t * (towerHeight - 16);
+      const color = i % 2 === 0 ? red : white;
+      addMesh(
+        group,
+        new BoxGeometry(3.4, 16.5, 3.4),
+        color,
+        Math.cos(angle) * radius,
+        y,
+        Math.sin(angle) * radius,
+      );
+    }
   }
 
-  for (let i = 0; i < 7; i += 1) {
-    const y = 12 + i * 12;
-    const radius = 15 - i * 1.25;
+  for (let i = 0; i < 8; i += 1) {
+    const t = i / 7;
+    const y = 14 + t * (towerHeight - 28);
+    const radius = 17 - t * 11;
     const band = addMesh(
       group,
-      new CylinderGeometry(radius, radius, 1.3, 3),
+      new CylinderGeometry(radius, radius, 1.6, 3),
       i % 2 === 0 ? white : red,
       0,
       y,
@@ -203,9 +218,9 @@ function createSutroTower(): Group {
     band.rotation.y = Math.PI / 6;
   }
 
-  addMesh(group, new CylinderGeometry(4.8, 6.2, 8, 8), white, 0, 94, 0);
-  for (const offset of [-3.4, 0, 3.4]) {
-    addMesh(group, new CylinderGeometry(0.28, 0.38, 22, 6), steel, offset, 108, 0, false);
+  addMesh(group, new CylinderGeometry(5.4, 7.2, 10, 8), white, 0, towerHeight + 2, 0);
+  for (const offset of [-4.2, 0, 4.2]) {
+    addMesh(group, new CylinderGeometry(0.34, 0.46, 28, 6), steel, offset, towerHeight + 20, 0, false);
   }
 
   disableDecorativeRaycast(group);
@@ -225,9 +240,9 @@ function createPaintedLadies(): Group {
     house.position.set(0, localGround, lady.z);
     house.rotation.y = -Math.PI / 2;
     const body = standard(lady.color, 0.7, 0.03);
-    addMesh(house, new BoxGeometry(9.2, 11.5, 8.4), body, 0, 5.75, 0);
-    addMesh(house, new BoxGeometry(3.2, 6.4, 2.2), body, 0, 4.4, 4.6);
-    const roof = addMesh(house, new ConeGeometry(7.1, 5.2, 4), trim, 0, 14.1, 0);
+    addMesh(house, new BoxGeometry(12.4, 15.5, 10.2), body, 0, 7.75, 0);
+    addMesh(house, new BoxGeometry(4.2, 8.2, 2.6), body, 0, 5.6, 5.6);
+    const roof = addMesh(house, new ConeGeometry(9.2, 6.4, 4), trim, 0, 18.6, 0);
     roof.rotation.y = Math.PI / 4;
     addMesh(house, new BoxGeometry(1.1, 2.4, 1.1), trim, 2.6, 13.4, -1.6, false);
     group.add(house);

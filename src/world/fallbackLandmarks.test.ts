@@ -45,6 +45,7 @@ describe('fallback SF landmark placement and grounding', () => {
     expect(transamerica.x).toBeLessThan(ferry.x);
     expect(coit.x).toBeCloseTo(coitLandmark.x, 5);
     expect(coit.z).toBeCloseTo(coitLandmark.z, 5);
+    expect(Math.hypot(coit.x - coitLandmark.x, coit.z - coitLandmark.z)).toBeLessThan(1);
     expect(coit.groundY).toBeGreaterThan(ferry.groundY + 20);
   });
 

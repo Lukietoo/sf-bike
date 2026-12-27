@@ -455,8 +455,8 @@ export function createFallbackWorld(): FallbackWorld {
   for (const landmark of LANDMARKS) {
     const point = landmarkEnu(landmark);
     const marker = new Group();
-    const markerX = point.x + 16;
-    const markerZ = point.z + 16;
+    const markerX = point.x + 28;
+    const markerZ = point.z - 22;
     marker.position.set(markerX, sampleFallbackGroundHeight(markerX, markerZ), markerZ);
 
     const pole = new Mesh(

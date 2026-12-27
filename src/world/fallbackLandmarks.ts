@@ -67,7 +67,7 @@ const SPECS: readonly SilhouetteSpec[] = [
     name: 'Sutro Tower',
     lat: 37.7552,
     lon: -122.4528,
-    visualHeight: 118,
+    visualHeight: 184,
   },
   {
     id: 'painted-ladies',
@@ -91,6 +91,10 @@ const SPECS: readonly SilhouetteSpec[] = [
     visualHeight: 14,
   },
 ];
+
+/** Keep landmark masses off teleport spawn points so chase cameras stay clear. */
+export const FERRY_BUILDING_VISUAL_OFFSET = { x: 52, z: 78 };
+export const COIT_TOWER_VISUAL_OFFSET = { x: 108, z: 86 };
 
 export function groundedPoint(lat: number, lon: number): { x: number; z: number; groundY: number } {
   const point = geodeticToEnu(lat, lon, 0);
