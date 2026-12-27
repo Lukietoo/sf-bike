@@ -1,6 +1,6 @@
 import { PerspectiveCamera, type Object3D, type Scene } from 'three';
 import { applyBikeCamera, nextCameraMode, snapCamera } from './camera';
-import { createBikeState, stepBikePhysics } from './physics';
+import { createBikeState, getBikeRide, resetBikeRide, stepBikePhysics } from './physics';
 import { createBikeVisual, type BikeVisual } from './visual';
 import type { BikeInput, BikeRuntime, BikeState, TerrainHit, Vec3 } from '../types';
 
@@ -23,7 +23,17 @@ export function createBike(scene: Scene, position: Vec3, heading: number): BikeR
     update(dt: number, input: BikeInput, terrain: TerrainHit) {
       const next = stepBikePhysics(state, input, terrain, dt);
       Object.assign(state, next);
-      visual.update(state.speed, dt);
+      const ride = getBikeRide(state);
+      visual.updatePose({
+        speed: state.speed,
+        dt,
+        steerAngle: ride.steerAngle,
+        lean: ride.lean,
+        pitch: ride.pitch,
+        cadence: ride.cadence,
+        pedalPhase: ride.pedalPhase,
+        wheelAngle: ride.wheelAngle,
+      });
       visual.setFirstPerson(state.cameraMode === 'firstPerson');
       syncVisual(visual.root, state);
     },
@@ -32,6 +42,19 @@ export function createBike(scene: Scene, position: Vec3, heading: number): BikeR
       state.heading = heading;
       state.speed = 0;
       state.elevation = nextPosition.y;
+      state.grade = 0;
+      resetBikeRide(state, nextPosition.y);
+      visual.updatePose({
+        speed: 0,
+        dt: 0,
+        steerAngle: 0,
+        lean: 0,
+        pitch: 0,
+        cadence: 0,
+        pedalPhase: 0,
+        wheelAngle: getBikeRide(state).wheelAngle,
+      });
+      visual.setFirstPerson(state.cameraMode === 'firstPerson');
       syncVisual(visual.root, state);
     },
     toggleCamera() {
