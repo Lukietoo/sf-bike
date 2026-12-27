@@ -1,0 +1,25 @@
+{
+  "name": "sf-bike",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Photorealistic 3D San Francisco cycling simulator for the browser",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "3d-tiles-renderer": "^0.5.5",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
