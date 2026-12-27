@@ -105,24 +105,16 @@ export function createMapView(
     return landmarkPins(lastLandmarks, layout, lastOrigin, { clampOffscreen: false });
   };
 
-  const setHover = (pin: LandmarkPin | null, event?: PointerEvent) => {
+  const setHover = (pin: LandmarkPin | null) => {
     hover = pin;
     expandedCanvas.style.cursor = pin ? 'pointer' : 'default';
-    if (!pin || !event) {
+    if (!pin) {
       tooltip.hidden = true;
       return;
     }
     const copy = landmarkTooltipCopy(pin);
     tooltip.hidden = false;
     tooltip.innerHTML = `<strong>${escapeHtml(copy.name)}</strong><span>${escapeHtml(copy.description)}</span><em>Click to teleport</em>`;
-    const host = expandedCanvas.parentElement?.getBoundingClientRect();
-    if (!host) {
-      return;
-    }
-    const left = Math.min(host.width - 16, Math.max(16, event.clientX - host.left));
-    const top = Math.min(host.height - 12, Math.max(28, event.clientY - host.top));
-    tooltip.style.left = `${left}px`;
-    tooltip.style.top = `${top}px`;
   };
 
   const onRadarClick = () => {
@@ -131,7 +123,7 @@ export function createMapView(
 
   const onExpandedMove = (event: PointerEvent) => {
     const point = pointerToMap(expandedCanvas, event);
-    setHover(hitTestLandmark(expandedPins(), point.x, point.y, 16), event);
+    setHover(hitTestLandmark(expandedPins(), point.x, point.y, 16));
     paintAll();
   };
 
@@ -248,7 +240,7 @@ function paintMap(
 
   const layout: MinimapLayout =
     options.mode === 'radar'
-      ? createFollowLayout(width, height, options.position, options.origin, 1200, 10)
+      ? createFollowLayout(width, height, options.position, options.origin, 2200, 10)
       : createMinimapLayout(width, height, options.origin, 36, options.landmarks);
 
   const radarMode = options.mode === 'radar' ? options.radarMode : 'north-up';
@@ -298,25 +290,27 @@ function paintMap(
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   for (const road of roadArteriesLocal(options.origin)) {
+    const points = road.points.map((point) => project(point.x, point.z));
+    strokePolyline(ctx, points, 'rgba(8, 14, 20, 0.55)', options.mode === 'radar' ? 2.6 : 3.6);
     strokePolyline(
       ctx,
-      road.points.map((point) => project(point.x, point.z)),
-      options.mode === 'radar' ? 'rgba(214, 222, 228, 0.62)' : 'rgba(222, 228, 232, 0.7)',
-      options.mode === 'radar' ? 1.35 : 2.1,
+      points,
+      options.mode === 'radar' ? 'rgba(232, 238, 242, 0.88)' : 'rgba(236, 241, 244, 0.92)',
+      options.mode === 'radar' ? 1.55 : 2.15,
     );
   }
 
-  strokePolyline(
+  strokeBridge(
     ctx,
     goldenGateSpanLocal(options.origin).map((point) => project(point.x, point.z)),
-    '#d97757',
-    options.mode === 'radar' ? 2.2 : 3.2,
+    '#e08a62',
+    options.mode === 'radar' ? 2.6 : 3.6,
   );
-  strokePolyline(
+  strokeBridge(
     ctx,
     bayBridgeSpanLocal(options.origin).map((point) => project(point.x, point.z)),
-    '#c9d0d6',
-    options.mode === 'radar' ? 2 : 2.8,
+    '#d7dee6',
+    options.mode === 'radar' ? 2.5 : 3.5,
   );
 
   const pins = landmarkPins(options.landmarks, layout, options.origin, {
@@ -346,8 +340,10 @@ function paintMap(
     const labels = placeLandmarkLabels(pins, layout);
     ctx.font = '600 13px "Avenir Next", "Segoe UI", sans-serif';
     for (const label of labels) {
-      const active = options.hoverId === label.id;
-      ctx.fillStyle = active ? '#fde68a' : '#eef4f8';
+      if (options.hoverId === label.id) {
+        continue;
+      }
+      ctx.fillStyle = '#eef4f8';
       ctx.fillText(label.text, label.x, label.y + 11);
     }
   }
@@ -429,6 +425,16 @@ function strokePolyline(
   ctx.stroke();
 }
 
+function strokeBridge(
+  ctx: CanvasRenderingContext2D,
+  points: MapPoint[],
+  stroke: string,
+  lineWidth: number,
+): void {
+  strokePolyline(ctx, points, 'rgba(8, 12, 18, 0.7)', lineWidth + 1.8);
+  strokePolyline(ctx, points, stroke, lineWidth);
+}
+
 function drawTrail(
   ctx: CanvasRenderingContext2D,
   trail: TrailState,
@@ -473,11 +479,11 @@ function drawNorthBadge(
   ctx.fillStyle = 'rgba(8, 14, 22, 0.88)';
   ctx.strokeStyle = 'rgba(244, 247, 251, 0.82)';
   ctx.lineWidth = 1.2;
-  ctx.arc(badge.x, badge.y, 8, 0, Math.PI * 2);
+  ctx.arc(badge.x, badge.y, 9, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#f4c15d';
-  ctx.font = '700 10px "Avenir Next", "Segoe UI", sans-serif';
+  ctx.font = '700 11px "Avenir Next", "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('N', badge.x, badge.y + 0.4);

@@ -91,15 +91,15 @@ export const SF_COASTLINE: ReadonlyArray<readonly [lat: number, lon: number]> = 
 
 /** Marin Headlands silhouette north of the Golden Gate, including Hawk Hill. */
 export const SF_MARIN_COASTLINE: ReadonlyArray<readonly [lat: number, lon: number]> = [
-  [37.8348, -122.4782],
-  [37.8372, -122.4904],
-  [37.8354, -122.5048],
-  [37.8296, -122.5136],
-  [37.8218, -122.5102],
-  [37.8168, -122.4986],
-  [37.8186, -122.4864],
-  [37.8254, -122.4788],
-  [37.8348, -122.4782],
+  [37.8388, -122.4688],
+  [37.8426, -122.4864],
+  [37.8402, -122.5068],
+  [37.8324, -122.5188],
+  [37.8226, -122.5164],
+  [37.8158, -122.5022],
+  [37.8174, -122.4846],
+  [37.8268, -122.4706],
+  [37.8388, -122.4688],
 ];
 
 /** Thin Golden Gate span so the bridge landmark sits on the crossing. */
