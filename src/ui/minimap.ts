@@ -109,6 +109,139 @@ export const GOLDEN_GATE_SPAN: ReadonlyArray<readonly [lat: number, lon: number]
   [37.8268, -122.4792],
 ];
 
+/** Bay Bridge western span from Rincon Hill through Yerba Buena toward Oakland. */
+export const BAY_BRIDGE_SPAN: ReadonlyArray<readonly [lat: number, lon: number]> = [
+  [37.7866, -122.3888],
+  [37.7924, -122.3816],
+  [37.7998, -122.3742],
+  [37.8086, -122.3668],
+  [37.8162, -122.3544],
+  [37.8234, -122.3386],
+  [37.8286, -122.3248],
+];
+
+export interface NamedPolyline {
+  id: string;
+  name: string;
+  points: ReadonlyArray<readonly [lat: number, lon: number]>;
+}
+
+export interface NamedPolygon {
+  id: string;
+  name: string;
+  points: ReadonlyArray<readonly [lat: number, lon: number]>;
+}
+
+/** Major San Francisco arteries drawn on both the radar and the city map. */
+export const SF_ROAD_ARTERIES: readonly NamedPolyline[] = [
+  {
+    id: 'embarcadero',
+    name: 'Embarcadero',
+    points: [
+      [37.7784, -122.3882],
+      [37.7868, -122.3874],
+      [37.7955, -122.3932],
+      [37.8026, -122.3994],
+      [37.8074, -122.4086],
+      [37.8082, -122.4178],
+      [37.8066, -122.4274],
+    ],
+  },
+  {
+    id: 'market',
+    name: 'Market St',
+    points: [
+      [37.7946, -122.3948],
+      [37.7894, -122.4012],
+      [37.7842, -122.4076],
+      [37.7791, -122.4142],
+      [37.7742, -122.4194],
+      [37.7694, -122.4262],
+      [37.7626, -122.4351],
+    ],
+  },
+  {
+    id: 'van-ness',
+    name: 'Van Ness Ave',
+    points: [
+      [37.8062, -122.4246],
+      [37.7994, -122.4238],
+      [37.7922, -122.4226],
+      [37.7846, -122.4214],
+      [37.7792, -122.4202],
+    ],
+  },
+  {
+    id: 'lombard',
+    name: 'Lombard St',
+    points: [
+      [37.8022, -122.4048],
+      [37.8024, -122.4122],
+      [37.8021, -122.4187],
+      [37.8018, -122.4264],
+      [37.8012, -122.4362],
+    ],
+  },
+  {
+    id: 'nineteenth',
+    name: '19th Ave',
+    points: [
+      [37.7704, -122.4768],
+      [37.7596, -122.4766],
+      [37.7452, -122.4754],
+      [37.7304, -122.4752],
+      [37.7186, -122.4748],
+    ],
+  },
+  {
+    id: 'great-highway',
+    name: 'Great Highway',
+    points: [
+      [37.7862, -122.5104],
+      [37.7724, -122.5132],
+      [37.7586, -122.5134],
+      [37.7442, -122.5096],
+      [37.7288, -122.5058],
+    ],
+  },
+];
+
+export const GOLDEN_GATE_PARK: NamedPolygon = {
+  id: 'golden-gate-park',
+  name: 'Golden Gate Park',
+  points: [
+    [37.7734, -122.4542],
+    [37.7726, -122.4708],
+    [37.7718, -122.4886],
+    [37.7712, -122.5054],
+    [37.7694, -122.5112],
+    [37.7656, -122.5104],
+    [37.7652, -122.4936],
+    [37.7658, -122.4752],
+    [37.7664, -122.4548],
+    [37.7734, -122.4542],
+  ],
+};
+
+export const PRESIDIO_PARK: NamedPolygon = {
+  id: 'presidio',
+  name: 'Presidio',
+  points: [
+    [37.8096, -122.4772],
+    [37.8078, -122.4648],
+    [37.8054, -122.4526],
+    [37.7988, -122.4474],
+    [37.7906, -122.4488],
+    [37.7868, -122.4586],
+    [37.7894, -122.4704],
+    [37.7986, -122.4788],
+    [37.8058, -122.4816],
+    [37.8096, -122.4772],
+  ],
+};
+
+export const SF_PARKS: readonly NamedPolygon[] = [GOLDEN_GATE_PARK, PRESIDIO_PARK];
+
 export const DEFAULT_TELEPORT_THRESHOLD_METERS = 40;
 export const DEFAULT_TRAIL_MIN_SPACING_METERS = 4;
 export const DEFAULT_TRAIL_MAX_POINTS = 1800;
@@ -124,6 +257,37 @@ export function marinCoastlineLocal(origin: GeoPoint = SF_UI_ORIGIN): Array<{ x:
 
 export function goldenGateSpanLocal(origin: GeoPoint = SF_UI_ORIGIN): Array<{ x: number; z: number }> {
   return GOLDEN_GATE_SPAN.map(([lat, lon]) => geodeticToLocal(lat, lon, origin));
+}
+
+export function bayBridgeSpanLocal(origin: GeoPoint = SF_UI_ORIGIN): Array<{ x: number; z: number }> {
+  return BAY_BRIDGE_SPAN.map(([lat, lon]) => geodeticToLocal(lat, lon, origin));
+}
+
+export function polylineLocal(
+  points: ReadonlyArray<readonly [lat: number, lon: number]>,
+  origin: GeoPoint = SF_UI_ORIGIN,
+): Array<{ x: number; z: number }> {
+  return points.map(([lat, lon]) => geodeticToLocal(lat, lon, origin));
+}
+
+export function roadArteriesLocal(
+  origin: GeoPoint = SF_UI_ORIGIN,
+): Array<{ id: string; name: string; points: Array<{ x: number; z: number }> }> {
+  return SF_ROAD_ARTERIES.map((road) => ({
+    id: road.id,
+    name: road.name,
+    points: polylineLocal(road.points, origin),
+  }));
+}
+
+export function parksLocal(
+  origin: GeoPoint = SF_UI_ORIGIN,
+): Array<{ id: string; name: string; points: Array<{ x: number; z: number }> }> {
+  return SF_PARKS.map((park) => ({
+    id: park.id,
+    name: park.name,
+    points: polylineLocal(park.points, origin),
+  }));
 }
 
 export function pointInPolygon(
@@ -180,6 +344,7 @@ export function createMinimapLayout(
   const points = [
     ...coastlineLocal(origin),
     ...marinCoastlineLocal(origin),
+    ...bayBridgeSpanLocal(origin),
     ...landmarks.map((landmark) => landmarkLocal(landmark, origin)),
   ];
   return {
@@ -489,6 +654,90 @@ export function riderMapPose(
     map: projectToMap(local.x, local.z, layout),
     heading,
   };
+}
+
+export type RadarMode = 'heading-up' | 'north-up';
+
+export function radarCenter(layout: MinimapLayout): MapPoint {
+  return { x: layout.width / 2, y: layout.height / 2 };
+}
+
+export function radarRimRadius(layout: MinimapLayout, inset = 11): number {
+  return Math.max(8, Math.min(layout.width, layout.height) / 2 - inset);
+}
+
+/**
+ * Rotate a north-up canvas point around the radar center.
+ * Positive angles turn clockwise in canvas space (Y grows downward).
+ */
+export function rotateAround(point: MapPoint, center: MapPoint, angle: number): MapPoint {
+  const dx = point.x - center.x;
+  const dy = point.y - center.y;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return {
+    x: center.x + dx * cos - dy * sin,
+    y: center.y + dx * sin + dy * cos,
+  };
+}
+
+/** Heading-up radar rotation: rider heading 0 keeps north up; east heading puts east up. */
+export function headingUpRotation(heading: number, mode: RadarMode): number {
+  return mode === 'heading-up' ? -heading : 0;
+}
+
+export function orientRadarPoint(
+  point: MapPoint,
+  layout: MinimapLayout,
+  heading: number,
+  mode: RadarMode,
+): MapPoint {
+  const rotation = headingUpRotation(heading, mode);
+  return rotation === 0 ? point : rotateAround(point, radarCenter(layout), rotation);
+}
+
+export function projectRadarPoint(
+  x: number,
+  z: number,
+  layout: MinimapLayout,
+  heading: number,
+  mode: RadarMode,
+): MapPoint {
+  return orientRadarPoint(projectToMap(x, z, layout), layout, heading, mode);
+}
+
+/**
+ * Orbiting N badge on the circular radar rim. True north stays at the top in
+ * north-up mode and rides around the rim as the rider turns in heading-up mode.
+ */
+export function northBadgePosition(
+  layout: MinimapLayout,
+  heading: number,
+  mode: RadarMode,
+  inset = 11,
+): MapPoint {
+  const center = radarCenter(layout);
+  const radius = radarRimRadius(layout, inset);
+  const northAngle = mode === 'heading-up' ? -Math.PI / 2 - heading : -Math.PI / 2;
+  return {
+    x: center.x + Math.cos(northAngle) * radius,
+    y: center.y + Math.sin(northAngle) * radius,
+  };
+}
+
+export function headingUpArrowHeading(heading: number, mode: RadarMode): number {
+  return mode === 'heading-up' ? 0 : heading;
+}
+
+export function riderPulseRadius(nowMs: number, base = 7, amplitude = 3.2): number {
+  return base + (Math.sin(nowMs / 280) * 0.5 + 0.5) * amplitude;
+}
+
+export function landmarkTooltipCopy(pin: Pick<LandmarkPin, 'name' | 'description'>): {
+  name: string;
+  description: string;
+} {
+  return { name: pin.name, description: pin.description };
 }
 
 export function headingArrowPoints(map: MapPoint, heading: number, size = 11): MapPoint[] {

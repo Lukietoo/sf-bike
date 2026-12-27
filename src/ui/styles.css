@@ -122,8 +122,8 @@ body,
   position: absolute;
   left: 18px;
   bottom: 18px;
-  width: 168px;
-  height: 168px;
+  width: 176px;
+  height: 176px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -132,8 +132,8 @@ body,
 
 .radar canvas {
   display: block;
-  width: 168px;
-  height: 168px;
+  width: 176px;
+  height: 176px;
   border-radius: 50%;
   border: 3px solid rgba(244, 247, 251, 0.82);
   box-shadow:
@@ -310,6 +310,17 @@ body,
   gap: 8px;
 }
 
+.segmented.wrap {
+  flex-wrap: wrap;
+}
+
+#ui-root.clean-hud .speed-readout,
+#ui-root.clean-hud .camera-pill,
+#ui-root.clean-hud .key-pill,
+#ui-root.clean-hud .gear-button {
+  visibility: hidden;
+}
+
 .segmented button,
 .settings-actions button {
   appearance: none;
@@ -432,8 +443,8 @@ body,
 @media (max-width: 760px) {
   .radar,
   .radar canvas {
-    width: 132px;
-    height: 132px;
+    width: 140px;
+    height: 140px;
   }
 
   .speed-readout span {

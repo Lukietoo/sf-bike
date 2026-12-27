@@ -2,6 +2,17 @@ import './styles.css';
 import type { BikeState, Landmark, UiCallbacks, UiRuntime, WorldState } from '../types';
 import { createMapView } from './minimapView';
 import {
+  applyAtmosphere,
+  applySound,
+  ATMOSPHERE_PRESETS,
+  hydrateWorldPreferences,
+  radarModeLabel,
+  storeCleanHud,
+  storeRadarMode,
+  type AtmospherePreset,
+  type RadarMode,
+} from './settings';
+import {
   cameraModeLabel,
   formatSpeedValue,
   isTypingTarget,
@@ -44,7 +55,7 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
           <canvas data-ui="expanded-map" width="840" height="720" aria-label="Interactive San Francisco map"></canvas>
           <div class="map-tooltip" data-ui="map-tooltip" hidden></div>
         </div>
-        <p class="map-help">Click a landmark to teleport · M or Esc to close</p>
+        <p class="map-help">Hover a landmark for details · Click to teleport · M or Esc to close</p>
       </div>
     </div>
 
@@ -75,6 +86,40 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
         </section>
 
         <section class="settings-block">
+          <h3>Radar</h3>
+          <div class="segmented" data-ui="radar-toggle">
+            <button type="button" data-radar="heading-up">Heading-up</button>
+            <button type="button" data-radar="north-up">North-up</button>
+          </div>
+        </section>
+
+        <section class="settings-block">
+          <h3>Time of day</h3>
+          <div class="segmented wrap" data-ui="atmosphere-toggle">
+            ${ATMOSPHERE_PRESETS.map(
+              (preset) => `<button type="button" data-atmosphere="${preset.id}">${preset.label}</button>`,
+            ).join('')}
+          </div>
+        </section>
+
+        <section class="settings-block">
+          <h3>Bike audio</h3>
+          <div class="segmented" data-ui="sound-toggle">
+            <button type="button" data-sound="on">On</button>
+            <button type="button" data-sound="off">Off</button>
+          </div>
+        </section>
+
+        <section class="settings-block">
+          <h3>Clean HUD</h3>
+          <div class="segmented" data-ui="clean-hud-toggle">
+            <button type="button" data-clean-hud="off">Show HUD</button>
+            <button type="button" data-clean-hud="on">Cinematic</button>
+          </div>
+          <p class="settings-note">H hides the speed readout, camera pill, and key prompt. H or Esc brings them back.</p>
+        </section>
+
+        <section class="settings-block">
           <h3>Controls</h3>
           <dl class="controls-list">
             <div><dt>W / ↑</dt><dd>Pedal</dd></div>
@@ -82,6 +127,9 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
             <div><dt>A D / ← →</dt><dd>Steer</dd></div>
             <div><dt>Shift</dt><dd>Sprint</dd></div>
             <div><dt>C</dt><dd>Toggle camera</dd></div>
+            <div><dt>B</dt><dd>Bike bell</dd></div>
+            <div><dt>Mouse drag</dt><dd>Look around</dd></div>
+            <div><dt>H</dt><dd>Clean HUD</dd></div>
             <div><dt>M</dt><dd>Open / close city map</dd></div>
             <div><dt>Esc</dt><dd>Settings, or close map</dd></div>
           </dl>
@@ -136,9 +184,18 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
   const apiSection = query(root, '[data-ui="api-section"]');
   const cameraButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-camera]')];
   const unitButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-unit]')];
+  const radarButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-radar]')];
+  const atmosphereButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-atmosphere]')];
+  const soundButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-sound]')];
+  const cleanHudButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-clean-hud]')];
 
+  const prefs = hydrateWorldPreferences();
   let speedUnit: SpeedUnit = readSpeedUnit();
   let cameraMode: BikeState['cameraMode'] = 'chase';
+  let radarMode: RadarMode = prefs.radarMode;
+  let atmosphere: AtmospherePreset = prefs.atmosphere;
+  let soundEnabled = prefs.soundEnabled;
+  let cleanHud = prefs.cleanHud;
   let mapOpen = false;
   let settingsOpen = false;
 
@@ -151,6 +208,7 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
       callbacks.onTeleport(landmarkId);
       setMapOpen(false);
     },
+    radarMode,
   );
 
   const setMapOpen = (open: boolean) => {
@@ -179,6 +237,13 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
     }
   };
 
+  const setCleanHud = (enabled: boolean) => {
+    cleanHud = enabled;
+    storeCleanHud(enabled);
+    root.classList.toggle('clean-hud', enabled);
+    syncCleanHudButtons();
+  };
+
   const syncUnitButtons = () => {
     for (const button of unitButtons) {
       button.classList.toggle('active', button.dataset.unit === speedUnit);
@@ -191,6 +256,33 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
       button.classList.toggle('active', button.dataset.camera === cameraMode);
     }
     cameraEl.textContent = cameraModeLabel(cameraMode);
+  };
+
+  const syncRadarButtons = () => {
+    for (const button of radarButtons) {
+      button.classList.toggle('active', button.dataset.radar === radarMode);
+    }
+    radarCanvas.setAttribute('aria-label', `Open San Francisco map, ${radarModeLabel(radarMode)} radar`);
+  };
+
+  const syncAtmosphereButtons = () => {
+    for (const button of atmosphereButtons) {
+      button.classList.toggle('active', button.dataset.atmosphere === atmosphere);
+    }
+  };
+
+  const syncSoundButtons = () => {
+    for (const button of soundButtons) {
+      const enabled = button.dataset.sound === 'on';
+      button.classList.toggle('active', enabled === soundEnabled);
+    }
+  };
+
+  const syncCleanHudButtons = () => {
+    for (const button of cleanHudButtons) {
+      const enabled = button.dataset.cleanHud === 'on';
+      button.classList.toggle('active', enabled === cleanHud);
+    }
   };
 
   query(root, '[data-ui="open-settings"]').addEventListener('click', () => setSettingsOpen(true));
@@ -223,6 +315,38 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
       if (next !== cameraMode) {
         requestCameraToggle();
       }
+    });
+  }
+
+  for (const button of radarButtons) {
+    button.addEventListener('click', () => {
+      radarMode = button.dataset.radar === 'north-up' ? 'north-up' : 'heading-up';
+      storeRadarMode(radarMode);
+      mapView.setRadarMode(radarMode);
+      syncRadarButtons();
+    });
+  }
+
+  for (const button of atmosphereButtons) {
+    button.addEventListener('click', () => {
+      const next = atmosphereButtonsValue(button.dataset.atmosphere);
+      atmosphere = next;
+      applyAtmosphere(next);
+      syncAtmosphereButtons();
+    });
+  }
+
+  for (const button of soundButtons) {
+    button.addEventListener('click', () => {
+      soundEnabled = button.dataset.sound !== 'off';
+      applySound(soundEnabled);
+      syncSoundButtons();
+    });
+  }
+
+  for (const button of cleanHudButtons) {
+    button.addEventListener('click', () => {
+      setCleanHud(button.dataset.cleanHud === 'on');
     });
   }
 
@@ -261,6 +385,9 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
         setSettingsOpen(false);
         return;
       }
+      if (cleanHud) {
+        setCleanHud(false);
+      }
       if (!isTypingTarget(event.target)) {
         setSettingsOpen(true);
       }
@@ -272,12 +399,23 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
     if (event.code === 'KeyM') {
       event.preventDefault();
       setMapOpen(!mapOpen);
+      return;
+    }
+    if (event.code === 'KeyH') {
+      event.preventDefault();
+      setCleanHud(!cleanHud);
     }
   };
 
   window.addEventListener('keydown', onKeyDown);
+  root.classList.toggle('clean-hud', cleanHud);
+  mapView.setRadarMode(radarMode);
   syncUnitButtons();
   syncCameraButtons();
+  syncRadarButtons();
+  syncAtmosphereButtons();
+  syncSoundButtons();
+  syncCleanHudButtons();
 
   return {
     update(world: WorldState, bike: BikeState, landmarks: readonly Landmark[]) {
@@ -321,6 +459,13 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
       root.replaceChildren();
     },
   };
+}
+
+function atmosphereButtonsValue(value: string | undefined): AtmospherePreset {
+  if (value === 'daylight' || value === 'morning-fog' || value === 'dusk' || value === 'golden-hour') {
+    return value;
+  }
+  return 'golden-hour';
 }
 
 function query<T extends Element = HTMLElement>(root: HTMLElement, selector: string): T {
