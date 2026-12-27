@@ -73,9 +73,13 @@ describe('bike visual', () => {
     expect(visual.handlebars.visible).toBe(true);
     expect(findNamed(visual.root, 'bike-cockpit').visible).toBe(true);
     expect(findNamed(visual.root, 'bike-front-assembly').visible).toBe(false);
+    expect(findNamed(visual.root, 'bike-headlight').visible).toBe(false);
+    expect(findNamed(visual.root, 'bike-headlight-glow').visible).toBe(false);
 
     visual.setFirstPerson(false);
     expect(visual.body.visible).toBe(true);
+    expect(findNamed(visual.root, 'bike-headlight').visible).toBe(true);
+    expect(findNamed(visual.root, 'bike-headlight-glow').visible).toBe(true);
   });
 
   it('adds a stylized cyclist with helmet, torso, and articulated limbs', () => {
@@ -149,8 +153,41 @@ describe('bike visual', () => {
     expect(rider.visible).toBe(false);
     expect(head.visible).toBe(false);
     expect(torso.visible).toBe(false);
+    expect(findNamed(visual.root, 'bike-rider-helmet').visible).toBe(false);
     expect(visual.body.visible).toBe(false);
     expect(visual.handlebars.visible).toBe(true);
+  });
+
+  it('keeps bike meshes unculled and restores chase visibility after a teleport-scale move', () => {
+    const visual = createBikeVisual();
+    visual.setFirstPerson(true);
+    visual.root.position.set(-3612, 69, -2130);
+    visual.syncAfterMove();
+
+    expect(visual.body.visible).toBe(false);
+    expect(findNamed(visual.root, 'bike-rider').visible).toBe(false);
+    expect(findNamed(visual.root, 'bike-headlight').visible).toBe(false);
+    expect(findNamed(visual.root, 'bike-headlight-glow').visible).toBe(false);
+
+    visual.setFirstPerson(false);
+    visual.root.position.set(-7410, 67, 2434);
+    visual.syncAfterMove();
+
+    expect(visual.body.visible).toBe(true);
+    expect(findNamed(visual.root, 'bike-rider').visible).toBe(true);
+    expect(findNamed(visual.root, 'bike-rider-helmet').visible).toBe(true);
+    expect(findNamed(visual.root, 'bike-front-assembly').visible).toBe(true);
+    expect(findNamed(visual.root, 'bike-headlight').visible).toBe(true);
+    expect(findNamed(visual.root, 'bike-headlight-glow').visible).toBe(true);
+
+    let culled = 0;
+    visual.root.traverse((node) => {
+      if (node.frustumCulled) {
+        culled += 1;
+      }
+    });
+    expect(culled).toBe(0);
+    expect(visual.root.position.x).toBeCloseTo(-7410, 5);
   });
 
   it('moves the rider hands with handlebar steering', () => {

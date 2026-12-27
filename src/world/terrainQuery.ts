@@ -79,10 +79,10 @@ export function sampleWorldTerrain(
   }
 
   if (fallbackRoot) {
-    const fallbackHit = sampleFilteredTerrain(fallbackRoot, x, z, 'fallback');
-    if (fallbackHit) {
-      return fallbackHit;
-    }
+    // The fallback ground mesh is a coarse 24 km grid, while roads are draped on
+    // the analytic height field. Raycasting the mesh can bury the bike under the
+    // visible road after a landmark teleport, so ride height uses the analytic field.
+    return sampleFallbackTerrain(x, z);
   }
 
   return sampleFallbackTerrain(x, z);

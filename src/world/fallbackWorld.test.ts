@@ -2,8 +2,9 @@ import { InstancedMesh, Mesh, Scene, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createFallbackWorld } from './fallback';
 import { FALLBACK_SILHOUETTE_IDS, getFallbackSilhouette } from './fallbackLandmarks';
-import { sampleFallbackGroundHeight } from './fallbackTerrain';
+import { sampleFallbackGroundHeight, sampleFallbackHeight } from './fallbackTerrain';
 import { createWorld } from './index';
+import { landmarkEnu, getLandmark } from './landmarks';
 
 function stubRenderer(): WebGLRenderer {
   return {
@@ -84,6 +85,20 @@ describe('fallback world silhouettes and decorative raycasts', () => {
     expect(scene.fog).toBeTruthy();
     expect(FALLBACK_SILHOUETTE_IDS.length).toBe(8);
 
+    runtime.dispose();
+  });
+
+  it('teleports Alamo Square onto the analytic road height instead of the coarse ground mesh', () => {
+    const scene = new Scene();
+    const runtime = createWorld({ scene, renderer: stubRenderer(), apiKey: null });
+    const pose = runtime.getLandmarkPose('alamo-square');
+    const point = landmarkEnu(getLandmark('alamo-square')!);
+    expect(pose).not.toBeNull();
+    expect(pose!.position.y).toBeCloseTo(sampleFallbackHeight(point.x, point.z), 5);
+    expect(pose!.position.y).toBeGreaterThan(68.8);
+
+    const sampled = runtime.sampleTerrain(point.x, point.z);
+    expect(sampled?.height).toBeCloseTo(pose!.position.y, 5);
     runtime.dispose();
   });
 });

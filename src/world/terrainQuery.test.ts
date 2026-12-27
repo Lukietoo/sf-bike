@@ -34,4 +34,12 @@ describe('filtered terrain raycasts', () => {
     expect(hit.source).toBe('analytic');
     expect(Number.isFinite(hit.height)).toBe(true);
   });
+
+  it('uses analytic fallback height so landmark rides stay on the draped road field', () => {
+    const fallback = makeGround(4);
+    const hit = sampleWorldTerrain(-3612.04, -2130.26, null, fallback);
+    expect(hit.source).toBe('analytic');
+    expect(hit.height).toBeGreaterThan(68.8);
+    expect(hit.height).toBeLessThan(69.3);
+  });
 });

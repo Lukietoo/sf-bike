@@ -30,6 +30,7 @@ export interface BikeVisual {
   handlebars: Group;
   wheelAngle: number;
   setFirstPerson(firstPerson: boolean): void;
+  syncAfterMove(): void;
   update(speed: number, dt: number): void;
   updatePose(pose: BikeVisualPose): void;
 }
@@ -157,6 +158,7 @@ export function createBikeVisual(): BikeVisual {
   handlebars.add(stem, barTop, dropL, dropR);
 
   const headlight = new Mesh(new CylinderGeometry(0.028, 0.034, 0.05, 12), headlightMat);
+  headlight.name = 'bike-headlight';
   headlight.rotation.x = Math.PI / 2;
   headlight.position.set(0, -0.02, 0.14);
   const headlightGlow = new Mesh(
@@ -170,6 +172,7 @@ export function createBikeVisual(): BikeVisual {
       roughness: 0.3,
     }),
   );
+  headlightGlow.name = 'bike-headlight-glow';
   headlightGlow.position.set(0, -0.02, 0.17);
   handlebars.add(headlight, headlightGlow);
 
@@ -181,6 +184,7 @@ export function createBikeVisual(): BikeVisual {
 
   pose.add(body);
   pose.add(cockpit);
+  disableBikeFrustumCulling(root);
 
   let wheelAngle = 0;
   let firstPerson = false;
@@ -222,11 +226,25 @@ export function createBikeVisual(): BikeVisual {
     },
     setFirstPerson(nextFirstPerson: boolean) {
       firstPerson = nextFirstPerson;
+      const thirdPersonVisible = !firstPerson;
+      body.visible = thirdPersonVisible;
+      rider.setVisible(thirdPersonVisible);
+      frontAssembly.visible = thirdPersonVisible;
+      cockpit.visible = true;
+      handlebars.visible = true;
+      // Headlight housing and glow sit in the first-person eye line as a white disk.
+      headlight.visible = thirdPersonVisible;
+      headlightGlow.visible = thirdPersonVisible;
+    },
+    syncAfterMove() {
+      root.updateMatrixWorld(true);
       body.visible = !firstPerson;
       rider.setVisible(!firstPerson);
       frontAssembly.visible = !firstPerson;
       cockpit.visible = true;
       handlebars.visible = true;
+      headlight.visible = !firstPerson;
+      headlightGlow.visible = !firstPerson;
     },
     update(speed: number, dt: number) {
       applyPose({
@@ -309,4 +327,14 @@ function strut(from: Vector3, to: Vector3, radius: number, material: Material): 
 
 export function bikeObject(visual: BikeVisual): Object3D {
   return visual.root;
+}
+
+function disableBikeFrustumCulling(root: Object3D): void {
+  root.traverse((node) => {
+    node.frustumCulled = false;
+    const mesh = node as Mesh;
+    if (mesh.isMesh && mesh.geometry) {
+      mesh.geometry.computeBoundingSphere();
+    }
+  });
 }
