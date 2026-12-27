@@ -1,75 +1,242 @@
 import './styles.css';
 import type { BikeState, Landmark, UiCallbacks, UiRuntime, WorldState } from '../types';
+import { createMapView } from './minimapView';
+import {
+  cameraModeLabel,
+  formatSpeedValue,
+  isTypingTarget,
+  readSpeedUnit,
+  requestCameraToggle,
+  speedUnitLabel,
+  storeSpeedUnit,
+  type SpeedUnit,
+} from './telemetry';
 
 export { clearStoredApiKey, readConfiguredApiKey, storeApiKey } from './apiKey';
 
 export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
   root.innerHTML = `
-    <section class="panel hud" aria-live="polite">
-      <div class="brand">SF Bike</div>
-      <div class="metric"><span>Speed</span><span data-hud="speed">0.0 mph</span></div>
-      <div class="metric"><span>Grade</span><span data-hud="grade">0.0%</span></div>
-      <div class="metric"><span>Elevation</span><span data-hud="elevation">0 m</span></div>
-      <div class="location" data-hud="location">Embarcadero</div>
-      <div class="status" data-hud="camera">Chase camera</div>
-      <div class="status" data-hud="status"></div>
-    </section>
-    <section class="panel landmarks">
-      <h2>Landmarks</h2>
-      <div class="landmark-list" data-ui="landmarks"></div>
-    </section>
-    <section class="panel legend">
-      <h2>Controls</h2>
-      <div><strong>W / ↑</strong> pedal · <strong>S / ↓ / Space</strong> brake</div>
-      <div><strong>A D / ← →</strong> steer · <strong>Shift</strong> sprint</div>
-      <div><strong>C</strong> chase / first-person camera</div>
-    </section>
-    <section class="panel banner" data-ui="banner">
-      <p>Ride the procedural city now, or add a Google Maps Map Tiles API key for photorealistic 3D.</p>
-      <button type="button" data-ui="open-key">Add API key</button>
-    </section>
-    <section class="panel attribution" data-ui="attribution">
-      Fallback terrain · no Google Maps content loaded
-    </section>
-    <div class="modal-backdrop" data-ui="modal">
-      <form class="panel modal" data-ui="key-form">
-        <h2>Google Maps Map Tiles API key</h2>
-        <p>Enable the Map Tiles API in Google Cloud, then paste a key. It is stored only in this browser’s localStorage. You can also set <code>VITE_GOOGLE_MAPS_API_KEY</code>.</p>
-        <input data-ui="key-input" type="password" autocomplete="off" placeholder="AIza…" />
-        <div class="modal-actions">
-          <button type="button" data-ui="clear-key">Use fallback</button>
-          <button type="button" data-ui="close-key">Cancel</button>
-          <button type="submit">Save key</button>
-        </div>
-      </form>
+    <div class="speed-readout" aria-live="polite">
+      <span data-hud="speed">0.0</span>
+      <small data-hud="speed-unit">mph</small>
     </div>
+    <div class="camera-pill" data-hud="camera">Third person</div>
+
+    <button type="button" class="gear-button" data-ui="open-settings" aria-label="Open settings">
+      <span aria-hidden="true">⚙</span>
+    </button>
+    <button type="button" class="key-pill" data-ui="key-pill" hidden>Add Map Tiles key</button>
+
+    <button type="button" class="radar" data-ui="radar-button" aria-label="Open San Francisco map">
+      <canvas data-ui="radar" width="168" height="168"></canvas>
+    </button>
+
+    <div class="map-overlay" data-ui="map-overlay" hidden>
+      <div class="map-sheet">
+        <div class="map-sheet-head">
+          <div>
+            <div class="eyebrow">San Francisco</div>
+            <h2>City map</h2>
+          </div>
+          <button type="button" class="icon-button" data-ui="close-map" aria-label="Close map">×</button>
+        </div>
+        <div class="map-stage">
+          <canvas data-ui="expanded-map" width="840" height="720" aria-label="Interactive San Francisco map"></canvas>
+          <div class="map-tooltip" data-ui="map-tooltip" hidden></div>
+        </div>
+        <p class="map-help">Click a landmark to teleport · M or Esc to close</p>
+      </div>
+    </div>
+
+    <div class="settings-overlay" data-ui="settings" hidden>
+      <aside class="settings-sheet" role="dialog" aria-labelledby="settings-title">
+        <div class="settings-head">
+          <div>
+            <div class="eyebrow">SF Bike</div>
+            <h2 id="settings-title">Settings</h2>
+          </div>
+          <button type="button" class="icon-button" data-ui="close-settings" aria-label="Close settings">×</button>
+        </div>
+
+        <section class="settings-block">
+          <h3>Camera</h3>
+          <div class="segmented" data-ui="camera-toggle">
+            <button type="button" data-camera="chase">Third person</button>
+            <button type="button" data-camera="firstPerson">First person</button>
+          </div>
+        </section>
+
+        <section class="settings-block">
+          <h3>Speed units</h3>
+          <div class="segmented" data-ui="unit-toggle">
+            <button type="button" data-unit="mph">mph</button>
+            <button type="button" data-unit="kmh">km/h</button>
+          </div>
+        </section>
+
+        <section class="settings-block">
+          <h3>Controls</h3>
+          <dl class="controls-list">
+            <div><dt>W / ↑</dt><dd>Pedal</dd></div>
+            <div><dt>S / ↓ / Space</dt><dd>Brake</dd></div>
+            <div><dt>A D / ← →</dt><dd>Steer</dd></div>
+            <div><dt>Shift</dt><dd>Sprint</dd></div>
+            <div><dt>C</dt><dd>Toggle camera</dd></div>
+            <div><dt>M</dt><dd>Open / close city map</dd></div>
+            <div><dt>Esc</dt><dd>Settings, or close map</dd></div>
+          </dl>
+        </section>
+
+        <section class="settings-block" data-ui="api-section">
+          <h3>Google Maps 3D Tiles</h3>
+          <div class="mode-status">
+            <span class="status-dot" data-ui="tiles-dot"></span>
+            <div>
+              <strong data-ui="tiles-mode">Demo / fallback mode</strong>
+              <p data-ui="tiles-copy">The procedural city is rideable without a key.</p>
+            </div>
+          </div>
+          <ol class="setup-steps">
+            <li>Create a Google Cloud project with billing enabled.</li>
+            <li>Enable the <strong>Map Tiles API</strong> (<code>tile.googleapis.com</code>).</li>
+            <li>Create an API key and restrict it to the Map Tiles API.</li>
+            <li>Paste the key below, or set <code>VITE_GOOGLE_MAPS_API_KEY</code>.</li>
+          </ol>
+          <form data-ui="key-form">
+            <label class="field-label" for="sf-bike-api-key">Map Tiles API key</label>
+            <input id="sf-bike-api-key" data-ui="key-input" type="password" autocomplete="off" placeholder="AIza…" />
+            <p class="settings-note">The key stays in this browser’s localStorage.</p>
+            <div class="settings-actions">
+              <button type="button" data-ui="clear-key">Clear key</button>
+              <button type="submit">Save key</button>
+            </div>
+          </form>
+        </section>
+      </aside>
+    </div>
+
+    <div class="attribution" data-ui="attribution">Fallback terrain</div>
   `;
 
   const speedEl = query(root, '[data-hud="speed"]');
-  const gradeEl = query(root, '[data-hud="grade"]');
-  const elevationEl = query(root, '[data-hud="elevation"]');
-  const locationEl = query(root, '[data-hud="location"]');
+  const speedUnitEl = query(root, '[data-hud="speed-unit"]');
   const cameraEl = query(root, '[data-hud="camera"]');
-  const statusEl = query(root, '[data-hud="status"]');
-  const landmarkList = query(root, '[data-ui="landmarks"]');
-  const banner = query(root, '[data-ui="banner"]');
+  const keyPill = query<HTMLButtonElement>(root, '[data-ui="key-pill"]');
+  const radarCanvas = query<HTMLCanvasElement>(root, '[data-ui="radar"]');
+  const expandedCanvas = query<HTMLCanvasElement>(root, '[data-ui="expanded-map"]');
+  const tooltip = query(root, '[data-ui="map-tooltip"]');
+  const mapOverlay = query(root, '[data-ui="map-overlay"]');
+  const settingsOverlay = query(root, '[data-ui="settings"]');
   const attribution = query(root, '[data-ui="attribution"]');
-  const modal = query(root, '[data-ui="modal"]');
   const keyInput = query<HTMLInputElement>(root, '[data-ui="key-input"]');
   const form = query<HTMLFormElement>(root, '[data-ui="key-form"]');
+  const tilesDot = query(root, '[data-ui="tiles-dot"]');
+  const tilesMode = query(root, '[data-ui="tiles-mode"]');
+  const tilesCopy = query(root, '[data-ui="tiles-copy"]');
+  const apiSection = query(root, '[data-ui="api-section"]');
+  const cameraButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-camera]')];
+  const unitButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-unit]')];
 
-  const openModal = () => {
-    modal.classList.add('open');
-    callbacks.onOpenApiKeyModal();
-    keyInput.focus();
+  let speedUnit: SpeedUnit = readSpeedUnit();
+  let cameraMode: BikeState['cameraMode'] = 'chase';
+  let mapOpen = false;
+  let settingsOpen = false;
+
+  const mapView = createMapView(
+    radarCanvas,
+    expandedCanvas,
+    tooltip,
+    () => setMapOpen(true),
+    (landmarkId) => {
+      callbacks.onTeleport(landmarkId);
+      setMapOpen(false);
+    },
+  );
+
+  const setMapOpen = (open: boolean) => {
+    mapOpen = open;
+    mapOverlay.hidden = !open;
+    mapOverlay.classList.toggle('open', open);
+    root.classList.toggle('map-open', open);
+    mapView.setExpanded(open);
+    if (open) {
+      setSettingsOpen(false);
+    }
   };
-  const closeModal = () => modal.classList.remove('open');
 
-  query(root, '[data-ui="open-key"]').addEventListener('click', openModal);
-  query(root, '[data-ui="close-key"]').addEventListener('click', closeModal);
+  const setSettingsOpen = (open: boolean, focusApi = false) => {
+    settingsOpen = open;
+    settingsOverlay.hidden = !open;
+    settingsOverlay.classList.toggle('open', open);
+    root.classList.toggle('settings-open', open);
+    if (open) {
+      setMapOpen(false);
+      callbacks.onOpenApiKeyModal();
+      if (focusApi) {
+        apiSection.scrollIntoView({ block: 'nearest' });
+        keyInput.focus();
+      }
+    }
+  };
+
+  const syncUnitButtons = () => {
+    for (const button of unitButtons) {
+      button.classList.toggle('active', button.dataset.unit === speedUnit);
+    }
+    speedUnitEl.textContent = speedUnitLabel(speedUnit);
+  };
+
+  const syncCameraButtons = () => {
+    for (const button of cameraButtons) {
+      button.classList.toggle('active', button.dataset.camera === cameraMode);
+    }
+    cameraEl.textContent = cameraModeLabel(cameraMode);
+  };
+
+  query(root, '[data-ui="open-settings"]').addEventListener('click', () => setSettingsOpen(true));
+  query(root, '[data-ui="close-settings"]').addEventListener('click', () => setSettingsOpen(false));
+  query(root, '[data-ui="close-map"]').addEventListener('click', () => setMapOpen(false));
+  keyPill.addEventListener('click', () => setSettingsOpen(true, true));
+  settingsOverlay.addEventListener('click', (event) => {
+    if (event.target === settingsOverlay) {
+      setSettingsOpen(false);
+    }
+  });
+  mapOverlay.addEventListener('click', (event) => {
+    if (event.target === mapOverlay) {
+      setMapOpen(false);
+    }
+  });
+
+  for (const button of unitButtons) {
+    button.addEventListener('click', () => {
+      const next = button.dataset.unit === 'kmh' ? 'kmh' : 'mph';
+      speedUnit = next;
+      storeSpeedUnit(next);
+      syncUnitButtons();
+    });
+  }
+
+  for (const button of cameraButtons) {
+    button.addEventListener('click', () => {
+      const next = button.dataset.camera === 'firstPerson' ? 'firstPerson' : 'chase';
+      if (next !== cameraMode) {
+        requestCameraToggle();
+      }
+    });
+  }
+
+  keyInput.addEventListener('keydown', (event) => {
+    if (event.code !== 'Escape') {
+      event.stopPropagation();
+    }
+  });
+  keyInput.addEventListener('keyup', (event) => {
+    event.stopPropagation();
+  });
   query(root, '[data-ui="clear-key"]').addEventListener('click', () => {
     callbacks.onClearApiKey();
-    closeModal();
+    keyInput.value = '';
   });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -77,49 +244,80 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
     if (value) {
       callbacks.onSubmitApiKey(value);
       keyInput.value = '';
-      closeModal();
     }
   });
 
-  let landmarkSignature = '';
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.repeat) {
+      return;
+    }
+    if (event.code === 'Escape') {
+      event.preventDefault();
+      if (mapOpen) {
+        setMapOpen(false);
+        return;
+      }
+      if (settingsOpen) {
+        setSettingsOpen(false);
+        return;
+      }
+      if (!isTypingTarget(event.target)) {
+        setSettingsOpen(true);
+      }
+      return;
+    }
+    if (isTypingTarget(event.target)) {
+      return;
+    }
+    if (event.code === 'KeyM') {
+      event.preventDefault();
+      setMapOpen(!mapOpen);
+    }
+  };
+
+  window.addEventListener('keydown', onKeyDown);
+  syncUnitButtons();
+  syncCameraButtons();
 
   return {
     update(world: WorldState, bike: BikeState, landmarks: readonly Landmark[]) {
-      speedEl.textContent = `${(bike.speed * 2.2369362920544).toFixed(1)} mph`;
-      gradeEl.textContent = `${(bike.grade * 100).toFixed(1)}%`;
-      elevationEl.textContent = `${bike.elevation.toFixed(1)} m`;
-      const landmark = landmarks.find((entry) => entry.id === bike.nearestLandmarkId);
-      locationEl.textContent = landmark ? landmark.name : 'San Francisco';
-      cameraEl.textContent = bike.cameraMode === 'firstPerson' ? 'First-person camera' : 'Chase camera';
-      statusEl.textContent = world.statusMessage ?? (world.mode === 'photorealistic' ? 'Photorealistic 3D Tiles' : 'Fallback terrain');
+      cameraMode = bike.cameraMode;
+      speedEl.textContent = formatSpeedValue(bike.speed, speedUnit);
+      speedUnitEl.textContent = speedUnitLabel(speedUnit);
+      syncCameraButtons();
 
-      banner.style.display = world.apiKeyConfigured && world.mode === 'photorealistic' ? 'none' : 'flex';
+      const showKeyPill = !world.apiKeyConfigured;
+      keyPill.hidden = !showKeyPill;
 
-      if (world.mode === 'photorealistic') {
+      const photoreal = world.mode === 'photorealistic';
+      const loading = photoreal && !world.tilesReady;
+      tilesDot.className = `status-dot ${photoreal ? (loading ? 'loading' : 'live') : 'demo'}`;
+      tilesMode.textContent = photoreal
+        ? loading
+          ? 'Photorealistic tiles loading'
+          : 'Photorealistic tiles mode'
+        : 'Demo / fallback mode';
+      tilesCopy.textContent = photoreal
+        ? 'A Map Tiles API key is configured. Clear it to return to the procedural city.'
+        : world.apiKeyConfigured
+          ? 'A key is stored, but the fallback city is active. Save the key again or check tile access.'
+          : 'The procedural city is rideable without a key. Add a Map Tiles API key for Google’s photorealistic mesh.';
+
+      if (photoreal) {
         const credits = world.attributions.length > 0 ? world.attributions.join(' · ') : 'Loading attributions…';
         attribution.innerHTML = `<strong>Google Maps</strong> · ${escapeHtml(credits)}`;
       } else {
-        attribution.textContent = 'Fallback terrain · no Google Maps content loaded';
+        attribution.textContent = world.statusMessage ?? 'Fallback terrain';
       }
 
-      const signature = landmarks.map((entry) => entry.id).join('|');
-      if (signature !== landmarkSignature) {
-        landmarkSignature = signature;
-        landmarkList.replaceChildren(
-          ...landmarks.map((entry) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.textContent = entry.name;
-            button.addEventListener('click', () => callbacks.onTeleport(entry.id));
-            return button;
-          }),
-        );
-      }
+      mapView.update(bike.position, bike.heading, landmarks, world.origin);
     },
     setApiKeyModalOpen(open: boolean) {
-      modal.classList.toggle('open', open);
+      setSettingsOpen(open, open);
     },
     dispose() {
+      window.removeEventListener('keydown', onKeyDown);
+      mapView.dispose();
       root.replaceChildren();
     },
   };
