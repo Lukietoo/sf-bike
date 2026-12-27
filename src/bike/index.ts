@@ -1,4 +1,5 @@
 import { PerspectiveCamera, type Object3D, type Scene } from 'three';
+import { ensureBikeAudio, updateBikeAudio } from './audio';
 import { applyBikeCamera, nextCameraMode, snapCamera } from './camera';
 import { createBikeState, getBikeRide, resetBikeRide, stepBikePhysics } from './physics';
 import { createBikeVisual, type BikeVisual } from './visual';
@@ -6,10 +7,19 @@ import type { BikeInput, BikeRuntime, BikeState, TerrainHit, Vec3 } from '../typ
 
 export { createBikeState, gradeFromNormal, gradePercent, metersPerSecondToMph, stepBikePhysics } from './physics';
 export { createInputController, type InputController } from './input';
+export { createBikeAudio, ensureBikeAudio, disposeBikeAudio } from './audio';
+export {
+  applyCameraLookDelta,
+  getCameraLook,
+  resetCameraLook,
+  setCameraLook,
+  setCameraLookDragging,
+} from './camera';
 
 export function createBike(scene: Scene, position: Vec3, heading: number): BikeRuntime {
   const visual: BikeVisual = createBikeVisual();
   const state = createBikeState(position, heading);
+  ensureBikeAudio();
   scene.add(visual.root);
   syncVisual(visual.root, state);
 
@@ -36,6 +46,11 @@ export function createBike(scene: Scene, position: Vec3, heading: number): BikeR
       });
       visual.setFirstPerson(state.cameraMode === 'firstPerson');
       syncVisual(visual.root, state);
+      updateBikeAudio({
+        speed: state.speed,
+        pedal: input.pedal,
+        pedalBlend: ride.pedalBlend,
+      });
     },
     setPose(nextPosition: Vec3, heading: number) {
       state.position = { ...nextPosition };
@@ -56,6 +71,7 @@ export function createBike(scene: Scene, position: Vec3, heading: number): BikeR
       });
       visual.setFirstPerson(state.cameraMode === 'firstPerson');
       syncVisual(visual.root, state);
+      updateBikeAudio({ speed: 0, pedal: 0, pedalBlend: 0 });
     },
     toggleCamera() {
       state.cameraMode = nextCameraMode(state.cameraMode);

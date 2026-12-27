@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Mesh, type Object3D } from 'three';
+import { Mesh, Vector3, type Object3D } from 'three';
 import { WHEEL_RADIUS } from '../src/bike/physics';
+import { crankPedalPosition, handlebarGripPosition } from '../src/bike/rider';
 import { createBikeVisual } from '../src/bike/visual';
 
 function countMeshes(root: Object3D): number {
@@ -75,5 +76,124 @@ describe('bike visual', () => {
 
     visual.setFirstPerson(false);
     expect(visual.body.visible).toBe(true);
+  });
+
+  it('adds a stylized cyclist with helmet, torso, and articulated limbs', () => {
+    const visual = createBikeVisual();
+    expect(findNamed(visual.root, 'bike-rider')).toBeTruthy();
+    expect(findNamed(visual.root, 'bike-rider-head')).toBeTruthy();
+    expect(findNamed(visual.root, 'bike-rider-torso')).toBeTruthy();
+    expect(findNamed(visual.root, 'bike-rider-helmet')).toBeTruthy();
+    expect(findNamed(visual.root, 'bike-leg-left')).toBeTruthy();
+    expect(findNamed(visual.root, 'bike-leg-right')).toBeTruthy();
+    expect(findNamed(visual.root, 'bike-arm-left')).toBeTruthy();
+    expect(findNamed(visual.root, 'bike-arm-right')).toBeTruthy();
+    expect(findNamed(visual.root, 'bike-crank')).toBeTruthy();
+  });
+
+  it('syncs crank rotation and pedaling legs to pedal phase', () => {
+    const visual = createBikeVisual();
+    visual.updatePose({
+      speed: 8,
+      dt: 1 / 60,
+      steerAngle: 0,
+      lean: 0,
+      pitch: 0,
+      cadence: 88,
+      pedalPhase: 0.2,
+    });
+    visual.root.updateMatrixWorld(true);
+    const leftShoe = findNamed(visual.root, 'bike-leg-left-shoe');
+    const rightShoe = findNamed(visual.root, 'bike-leg-right-shoe');
+    const leftA = leftShoe.getWorldPosition(new Vector3());
+    const rightA = rightShoe.getWorldPosition(new Vector3());
+    expect(findNamed(visual.root, 'bike-crank').rotation.x).toBeCloseTo(0.2, 6);
+
+    visual.updatePose({
+      speed: 8,
+      dt: 1 / 60,
+      steerAngle: 0,
+      lean: 0,
+      pitch: 0,
+      cadence: 88,
+      pedalPhase: 0.2 + Math.PI,
+    });
+    visual.root.updateMatrixWorld(true);
+    const leftB = leftShoe.getWorldPosition(new Vector3());
+    const rightB = rightShoe.getWorldPosition(new Vector3());
+
+    expect(findNamed(visual.root, 'bike-crank').rotation.x).toBeCloseTo(0.2 + Math.PI, 6);
+    expect(leftA.distanceTo(leftB)).toBeGreaterThan(0.08);
+    expect(rightA.distanceTo(rightB)).toBeGreaterThan(0.08);
+    expect(Math.abs(leftA.y - rightA.y)).toBeGreaterThan(0.04);
+
+    const leftPedal = crankPedalPosition(0.2 + Math.PI, -1);
+    const rightPedal = crankPedalPosition(0.2 + Math.PI, 1);
+    expect(leftB.y).toBeGreaterThan(leftPedal.y - 0.02);
+    expect(rightB.y).toBeGreaterThan(rightPedal.y - 0.02);
+  });
+
+  it('keeps the rider visible in chase view and hidden in first person', () => {
+    const visual = createBikeVisual();
+    const rider = findNamed(visual.root, 'bike-rider');
+    const head = findNamed(visual.root, 'bike-rider-head');
+    const torso = findNamed(visual.root, 'bike-rider-torso');
+
+    visual.setFirstPerson(false);
+    expect(rider.visible).toBe(true);
+    expect(head.visible).toBe(true);
+    expect(torso.visible).toBe(true);
+    expect(visual.body.visible).toBe(true);
+
+    visual.setFirstPerson(true);
+    expect(rider.visible).toBe(false);
+    expect(head.visible).toBe(false);
+    expect(torso.visible).toBe(false);
+    expect(visual.body.visible).toBe(false);
+    expect(visual.handlebars.visible).toBe(true);
+  });
+
+  it('moves the rider hands with handlebar steering', () => {
+    const visual = createBikeVisual();
+    visual.updatePose({
+      speed: 7,
+      dt: 1 / 60,
+      steerAngle: 0,
+      lean: 0,
+      pitch: 0,
+      cadence: 80,
+      pedalPhase: 0.4,
+    });
+    visual.root.updateMatrixWorld(true);
+    const leftHand = findNamed(visual.root, 'bike-arm-left-hand');
+    const rest = leftHand.getWorldPosition(new Vector3());
+
+    visual.updatePose({
+      speed: 7,
+      dt: 1 / 60,
+      steerAngle: 0.3,
+      lean: 0,
+      pitch: 0,
+      cadence: 80,
+      pedalPhase: 0.4,
+    });
+    visual.root.updateMatrixWorld(true);
+    const steered = leftHand.getWorldPosition(new Vector3());
+    const grip = handlebarGripPosition(0.3, -1);
+
+    expect(steered.distanceTo(rest)).toBeGreaterThan(0.02);
+    expect(steered.x).toBeCloseTo(grip.x, 1);
+    expect(steered.z).toBeCloseTo(grip.z, 1);
+
+    visual.updatePose({
+      speed: 7,
+      dt: 1 / 60,
+      steerAngle: 0.3,
+      lean: 0.16,
+      pitch: 0,
+      cadence: 80,
+      pedalPhase: 0.4,
+    });
+    expect(findNamed(visual.root, 'bike-rider-torso').rotation.z).toBeCloseTo(0.16 * 0.42, 5);
   });
 });
