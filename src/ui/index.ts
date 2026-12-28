@@ -17,7 +17,6 @@ import {
   formatSpeedValue,
   isTypingTarget,
   readSpeedUnit,
-  requestCameraToggle,
   speedUnitLabel,
   storeSpeedUnit,
   type SpeedUnit,
@@ -220,6 +219,7 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
     if (open) {
       setSettingsOpen(false);
     }
+    callbacks.onRideControlsBlocked(mapOpen || settingsOpen);
   };
 
   const setSettingsOpen = (open: boolean, focusApi = false) => {
@@ -235,6 +235,7 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
         keyInput.focus();
       }
     }
+    callbacks.onRideControlsBlocked(mapOpen || settingsOpen);
   };
 
   const setCleanHud = (enabled: boolean) => {
@@ -312,9 +313,7 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
   for (const button of cameraButtons) {
     button.addEventListener('click', () => {
       const next = button.dataset.camera === 'firstPerson' ? 'firstPerson' : 'chase';
-      if (next !== cameraMode) {
-        requestCameraToggle();
-      }
+      callbacks.onSetCameraMode(next);
     });
   }
 
@@ -350,14 +349,6 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
     });
   }
 
-  keyInput.addEventListener('keydown', (event) => {
-    if (event.code !== 'Escape') {
-      event.stopPropagation();
-    }
-  });
-  keyInput.addEventListener('keyup', (event) => {
-    event.stopPropagation();
-  });
   query(root, '[data-ui="clear-key"]').addEventListener('click', () => {
     callbacks.onClearApiKey();
     keyInput.value = '';

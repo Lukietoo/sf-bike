@@ -107,6 +107,8 @@ export interface BikeRuntime {
 
 export interface UiCallbacks {
   onTeleport(landmarkId: string): void;
+  onRideControlsBlocked(blocked: boolean): void;
+  onSetCameraMode(mode: CameraMode): void;
   onSubmitApiKey(apiKey: string): void;
   onClearApiKey(): void;
   onOpenApiKeyModal(): void;

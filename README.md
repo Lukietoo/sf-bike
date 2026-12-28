@@ -45,7 +45,7 @@ npm run preview
 | B | Bike bell |
 | Esc | Settings, or close the map |
 
-Click the radar to open the city map. Click a landmark pin to teleport onto rideable terrain.
+Click the radar to open the city map. Click a landmark pin to teleport onto rideable terrain. Opening the map or settings releases ride controls so the bike can coast; press a ride key again after closing to resume control.
 
 ## Photorealistic 3D Tiles
 
