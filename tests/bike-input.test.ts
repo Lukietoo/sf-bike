@@ -96,6 +96,76 @@ describe('bike input controller', () => {
     input.dispose();
   });
 
+  it('releases held controls when settings or the map open, and requires fresh input on close', () => {
+    const fake = new FakeWindow();
+    const input = createInputController(fake as unknown as Window);
+    const send = (code: string, repeat = false, target = { tagName: 'CANVAS' }) => {
+      let prevented = false;
+      fake.dispatch('keydown', { code, repeat, target, preventDefault() { prevented = true; } } as unknown as Event);
+      return prevented;
+    };
+    send('KeyW');
+    send('KeyD');
+    send('ShiftLeft');
+    send('KeyV');
+    expect(input.sample()).toEqual({ pedal: 1, brake: 0, steer: 1, sprint: true });
+    fake.dispatch('pointerdown', {
+      button: 0, pointerId: 1, clientX: 10, clientY: 10,
+      target: { tagName: 'CANVAS', id: 'viewport' },
+    } as unknown as Event);
+    expect(getCameraLook().dragging).toBe(true);
+
+    input.setBlocked(true);
+    expect(input.sample()).toEqual({ pedal: 0, brake: 0, steer: 0, sprint: false });
+    expect(input.consumeCameraToggle()).toBe(false);
+    expect(getCameraLook().dragging).toBe(false);
+    expect(send('KeyS')).toBe(false);
+    expect(send('ArrowLeft')).toBe(false);
+    send('KeyV');
+    expect(input.consumeCameraToggle()).toBe(false);
+    expect(input.sample()).toEqual({ pedal: 0, brake: 0, steer: 0, sprint: false });
+    fake.dispatch('keyup', { code: 'KeyW', target: { tagName: 'INPUT' } } as unknown as Event);
+    input.setBlocked(false);
+    send('KeyW', true);
+    expect(input.sample().pedal).toBe(0);
+    expect(send('KeyW')).toBe(true);
+    expect(input.sample().pedal).toBe(1);
+    fake.dispatch('keyup', { code: 'KeyW', target: { tagName: 'INPUT' } } as unknown as Event);
+    expect(input.sample().pedal).toBe(0);
+    input.dispose();
+  });
+
+  it('does not intercept form typing, native button activation or modified shortcuts', () => {
+    const fake = new FakeWindow();
+    const input = createInputController(fake as unknown as Window);
+    const send = (code: string, target: EventTarget, modifiers = {}) => {
+      let prevented = false;
+      fake.dispatch('keydown', { code, target, ...modifiers, preventDefault() { prevented = true; } } as unknown as Event);
+      return prevented;
+    };
+    const field = { tagName: 'INPUT' } as unknown as EventTarget;
+    const button = { tagName: 'BUTTON' } as unknown as EventTarget;
+    const canvas = { tagName: 'CANVAS' } as unknown as EventTarget;
+    for (const key of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ArrowLeft', 'KeyV', 'KeyC', 'ShiftLeft']) {
+      expect(send(key, field)).toBe(false);
+    }
+    expect(input.sample()).toEqual({ pedal: 0, brake: 0, steer: 0, sprint: false });
+    expect(input.consumeCameraToggle()).toBe(false);
+    expect(send('Space', button)).toBe(false);
+    expect(input.sample().brake).toBe(0);
+    expect(send('KeyW', canvas, { ctrlKey: true })).toBe(false);
+    expect(send('KeyD', canvas, { metaKey: true })).toBe(false);
+    expect(input.sample().pedal).toBe(0);
+    expect(input.sample().steer).toBe(0);
+    expect(send('Space', canvas)).toBe(true);
+    expect(input.sample().brake).toBe(1);
+
+    fake.dispatch('focusin', { target: field } as unknown as Event);
+    expect(input.sample().brake).toBe(0);
+    input.dispose();
+    expect(fake.listeners.get('focusin')?.size ?? 0).toBe(0);
+  });
+
   it('orbits look from a viewport pointer drag and ignores UI targets', () => {
     const fake = new FakeWindow();
     const input = createInputController(fake as unknown as Window);

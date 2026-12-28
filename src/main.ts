@@ -42,6 +42,14 @@ snapBikeCamera(camera, bike.state);
 
 const input = createInputController();
 const ui: UiRuntime = createUi(uiRoot, {
+  onRideControlsBlocked(blocked) {
+    input.setBlocked(blocked);
+  },
+  onSetCameraMode(mode) {
+    if (bike.state.cameraMode !== mode) {
+      bike.toggleCamera();
+    }
+  },
   onTeleport(landmarkId) {
     const pose = world.getLandmarkPose(landmarkId);
     if (!pose) {

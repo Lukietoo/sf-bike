@@ -51,11 +51,5 @@ export function isTypingTarget(target: EventTarget | null): boolean {
     return false;
   }
   const tag = target.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
-}
-
-/** Ask the existing bike input controller to toggle camera without changing main.ts. */
-export function requestCameraToggle(): void {
-  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV', bubbles: true }));
-  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyV', bubbles: true }));
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }

@@ -14,6 +14,7 @@ const SPRINT_KEYS = new Set(['ShiftLeft', 'ShiftRight']);
 export interface InputController {
   sample(): BikeInput;
   consumeCameraToggle(): boolean;
+  setBlocked(blocked: boolean): void;
   dispose(): void;
 }
 
@@ -51,20 +52,32 @@ export function canStartCameraLook(target: EventTarget | null): boolean {
 export function createInputController(target: Window = window): InputController {
   const pressed = new Set<string>();
   let cameraToggle = false;
+  let blocked = false;
   let lookPointerId: number | null = null;
   let lastLookX = 0;
   let lastLookY = 0;
   const audio = typeof target !== 'undefined' ? ensureBikeAudio({ windowTarget: target }) : null;
 
+  const activationTarget = (target: EventTarget | null): boolean => {
+    if (!target || typeof target !== 'object') {
+      return false;
+    }
+    const element = target as { tagName?: string; closest?: (selector: string) => Element | null };
+    return element.tagName === 'BUTTON' || element.tagName === 'A' ||
+      Boolean(element.closest?.('button, a, [role="button"]'));
+  };
+
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.repeat) {
+    if (blocked || isTypingTarget(event.target) || event.repeat ||
+        event.ctrlKey || event.metaKey || event.altKey ||
+        (event.code === 'Space' && activationTarget(event.target))) {
       return;
     }
     pressed.add(event.code);
     if (event.code === 'KeyV' || event.code === 'KeyC') {
       cameraToggle = true;
     }
-    if (event.code === 'KeyB' && !isTypingTarget(event.target)) {
+    if (event.code === 'KeyB') {
       ringBikeBell();
       event.preventDefault();
     }
@@ -85,7 +98,14 @@ export function createInputController(target: Window = window): InputController 
 
   const onBlur = () => {
     pressed.clear();
+    cameraToggle = false;
     endLook();
+  };
+
+  const onFocusIn = (event: FocusEvent) => {
+    if (isTypingTarget(event.target)) {
+      onBlur();
+    }
   };
 
   const endLook = () => {
@@ -96,7 +116,7 @@ export function createInputController(target: Window = window): InputController 
   };
 
   const onPointerDown = (event: PointerEvent) => {
-    if (event.button !== 0 || !canStartCameraLook(event.target)) {
+    if (blocked || event.button !== 0 || !canStartCameraLook(event.target)) {
       return;
     }
     lookPointerId = event.pointerId;
@@ -129,6 +149,7 @@ export function createInputController(target: Window = window): InputController 
     target.addEventListener('keydown', onKeyDown);
     target.addEventListener('keyup', onKeyUp);
     target.addEventListener('blur', onBlur);
+    target.addEventListener('focusin', onFocusIn);
     target.addEventListener('pointerdown', onPointerDown);
     target.addEventListener('pointermove', onPointerMove);
     target.addEventListener('pointerup', onPointerUp);
@@ -167,11 +188,18 @@ export function createInputController(target: Window = window): InputController 
       cameraToggle = false;
       return toggled;
     },
+    setBlocked(nextBlocked: boolean) {
+      blocked = nextBlocked;
+      if (blocked) {
+        onBlur();
+      }
+    },
     dispose() {
       if (target && typeof target.removeEventListener === 'function') {
         target.removeEventListener('keydown', onKeyDown);
         target.removeEventListener('keyup', onKeyUp);
         target.removeEventListener('blur', onBlur);
+        target.removeEventListener('focusin', onFocusIn);
         target.removeEventListener('pointerdown', onPointerDown);
         target.removeEventListener('pointermove', onPointerMove);
         target.removeEventListener('pointerup', onPointerUp);
