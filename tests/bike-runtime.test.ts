@@ -25,7 +25,7 @@ describe('bike runtime camera and teleport visibility', () => {
     expect(bike.state.cameraMode).toBe('firstPerson');
     expect(findNamed(root, 'bike-body').visible).toBe(false);
     expect(findNamed(root, 'bike-rider').visible).toBe(false);
-    expect(findNamed(root, 'bike-rider-helmet').visible).toBe(false);
+    expect(findNamed(root, 'bike-rider-hair').visible).toBe(false);
     expect(findNamed(root, 'bike-headlight').visible).toBe(false);
     expect(findNamed(root, 'bike-headlight-glow').visible).toBe(false);
     expect(findNamed(root, 'bike-cockpit').visible).toBe(true);
@@ -34,7 +34,7 @@ describe('bike runtime camera and teleport visibility', () => {
     expect(bike.state.cameraMode).toBe('chase');
     expect(findNamed(root, 'bike-body').visible).toBe(true);
     expect(findNamed(root, 'bike-rider').visible).toBe(true);
-    expect(findNamed(root, 'bike-rider-helmet').visible).toBe(true);
+    expect(findNamed(root, 'bike-rider-hair').visible).toBe(true);
     expect(findNamed(root, 'bike-headlight').visible).toBe(true);
     expect(findNamed(root, 'bike-headlight-glow').visible).toBe(true);
   });
@@ -68,7 +68,7 @@ describe('bike runtime camera and teleport visibility', () => {
 
     expect(bike.state.cameraMode).toBe('firstPerson');
     expect(findNamed(root, 'bike-body').visible).toBe(false);
-    expect(findNamed(root, 'bike-rider-helmet').visible).toBe(false);
+    expect(findNamed(root, 'bike-rider-hair').visible).toBe(false);
     expect(findNamed(root, 'bike-headlight').visible).toBe(false);
     expect(findNamed(root, 'bike-headlight-glow').visible).toBe(false);
     expect(findNamed(root, 'bike-handlebars').visible).toBe(true);

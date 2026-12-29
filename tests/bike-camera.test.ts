@@ -80,7 +80,7 @@ describe('bike camera', () => {
     expect(look.z).toBeGreaterThan(0.4);
   });
 
-  it('places the first-person eye above the rider helmet and behind the bars', () => {
+  it('places the first-person eye above the rider head and behind the bars', () => {
     const camera = new PerspectiveCamera(BASE_FOV, 1.6, 0.12, 12000);
     const bike = createBikeState({ x: 0, y: 6, z: 0 }, 0);
     bike.cameraMode = 'firstPerson';
