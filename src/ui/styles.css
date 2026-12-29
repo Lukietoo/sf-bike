@@ -545,3 +545,30 @@ body,
     height: 100px;
   }
 }
+
+.settings-sheet select {
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #1a2633;
+  color: var(--text);
+}
+#ui-root.real-imagery .radar { display: none; }
+#ui-root.real-imagery .attribution {
+  visibility: visible;
+  display: flex;
+  z-index: 30;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 10px;
+  background: white;
+  border-radius: 4px;
+  color: #242424;
+  text-shadow: none;
+}
+#ui-root.real-imagery .attribution img { height: 18px; width: auto; }

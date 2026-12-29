@@ -51,16 +51,16 @@ Click the radar to open the city map. Click a landmark pin to teleport onto ride
 
 ## Photorealistic 3D Tiles
 
-The fallback world is the default. For Google’s photorealistic mesh:
+The procedural fallback is the default: this is not footage or photorealistic city data.
 
-1. Create a Google Cloud project with billing enabled.
-2. Enable the **Map Tiles API** (`tile.googleapis.com`).
-3. Create an API key and restrict it to the Map Tiles API.
-4. Add the key in either place:
-   - Copy `.env.example` to `.env` and set `VITE_GOOGLE_MAPS_API_KEY`, then restart `npm run dev`.
-   - Or open Settings (`Esc` or the gear button), paste the key under **Google Maps 3D Tiles**, and save. Runtime keys stay in `localStorage`.
+**Personal evaluation (no direct Google Cloud billing):**
+1. Create a [Cesium ion Community / evaluation account](https://cesium.com/platform/cesium-ion/pricing/). Do not add a payment method or upgrade to a paid plan.
+2. Add **Google Photorealistic 3D Tiles** (asset 2275207) from [Asset Depot](https://ion.cesium.com/assetdepot). Create a read-only access token restricted to that asset and your application origin in [Access Tokens](https://ion.cesium.com/tokens).
+3. Open Settings → Real city imagery, select Cesium ion, paste the restricted token and save. Or use `VITE_CESIUM_ION_ACCESS_TOKEN` in your **local** .env, never commit it or deploy with it. Streaming is subject to account eligibility, evaluation limits and [content terms](https://cesium.com/legal/terms-for-google/).
 
-Google requires on-screen **Google Maps** attribution and the tile copyright strings. The HUD shows those credits whenever photorealistic tiles are active.
+The existing direct Google option requires a billing-enabled Map Tiles API project. It is only for users who independently approve that cost. The app never creates accounts, enables billing, or upgrades a plan. Clear the local token to return to procedural demo mode. Do not deploy a personal evaluation token to a public portfolio; use a compliant licensed configuration if publishing.
+
+Google Maps and Cesium ion credits are visible when live imagery is displayed. The fictional city map is hidden in photorealistic mode and the rider/bicycle are separately identified as simulation. Live tiles are streamed; do not download, prefetch, or package provider tile data. A promotional clip with real tiles must comply with the provider [video guidelines](https://developers.google.com/maps/documentation/tile/policies#video_creation_featuring_map_tiles_api), including visible credits and the 30-second limit.
 
 ## Architecture
 

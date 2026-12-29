@@ -8,6 +8,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { TilesRenderer } from '3d-tiles-renderer/three';
 import {
+  CesiumIonAuthPlugin,
   GLTFExtensionsPlugin,
   GoogleCloudAuthPlugin,
   TileCompressionPlugin,
@@ -15,6 +16,7 @@ import {
   UnloadTilesPlugin,
   UpdateOnChangePlugin,
 } from '3d-tiles-renderer/plugins';
+import type { TilesProvider } from '../types';
 import { SF_ORIGIN } from './constants';
 import { ecefToEnuMatrixElements } from './coordinates';
 import {
@@ -34,6 +36,8 @@ export interface PhotorealisticTiles {
   dispose(): void;
 }
 
+// Official Google Photorealistic 3D Tiles asset in Cesium ion.
+export const GOOGLE_ION_ASSET_ID = '2275207';
 const GIGABYTE = 2 ** 30;
 
 function enableTileShadows(root: Object3D): void {
@@ -64,7 +68,7 @@ function tuneTilesForCycling(tiles: TilesRenderer): void {
   tiles.lruCache.minSize = 4500;
 }
 
-export function createPhotorealisticTiles(apiKey: string, renderer: WebGLRenderer): PhotorealisticTiles {
+export function createPhotorealisticTiles(apiKey: string, renderer: WebGLRenderer, provider: TilesProvider = 'google'): PhotorealisticTiles {
   const dracoLoader = new DRACOLoader();
   dracoLoader.setDecoderPath('/decoders/draco/');
 
@@ -74,10 +78,14 @@ export function createPhotorealisticTiles(apiKey: string, renderer: WebGLRendere
 
   const tiles = new TilesRenderer();
   tiles.registerPlugin(
-    new GoogleCloudAuthPlugin({
-      apiToken: apiKey,
-      autoRefreshToken: true,
-    }),
+    provider === 'cesium'
+      ? new CesiumIonAuthPlugin({
+          apiToken: apiKey,
+          assetId: GOOGLE_ION_ASSET_ID,
+          autoRefreshToken: true,
+          useRecommendedSettings: false,
+        })
+      : new GoogleCloudAuthPlugin({ apiToken: apiKey, autoRefreshToken: true }),
   );
   tiles.registerPlugin(new TileCompressionPlugin());
   tiles.registerPlugin(new UpdateOnChangePlugin());
@@ -104,8 +112,14 @@ export function createPhotorealisticTiles(apiKey: string, renderer: WebGLRendere
 
   const retry: TileRetryController = createTileRetryController();
   let failuresSinceRetry = 0;
+  let accessFailure: string | null = null;
 
   const onLoadError = (event: { tile: unknown; error: Error; url: string | URL }) => {
+    // Credential/permission/quota failures need user action, not more requests.
+    if (event.tile == null && /\b(401|403|404|429)\b/.test(event.error.message)) {
+      accessFailure = 'Real imagery unavailable. Check access token, asset permission or quota.';
+      return;
+    }
     failuresSinceRetry += 1;
     retry.noteFailure(event.tile == null, performance.now());
   };
@@ -147,10 +161,10 @@ export function createPhotorealisticTiles(apiKey: string, renderer: WebGLRendere
       return retry.snapshot;
     },
     getStatusMessage() {
-      return retry.statusMessage();
+      return accessFailure ?? retry.statusMessage();
     },
     retriesExhausted() {
-      return retry.snapshot.exhausted;
+      return Boolean(accessFailure) || retry.snapshot.exhausted;
     },
     dispose() {
       tiles.removeEventListener('load-error', onLoadError);
