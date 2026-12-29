@@ -146,7 +146,7 @@ export function embarcaderoPalmStations(): Array<{ x: number; z: number }> {
   const stations: Array<{ x: number; z: number }> = [];
   for (let z = -1500; z <= 1100; z += 42) {
     const shore = 90 + 0.04 * z + 40 * Math.sin(z / 900);
-    stations.push({ x: shore - 58, z });
+    stations.push({ x: shore - 84, z });
   }
   return stations;
 }

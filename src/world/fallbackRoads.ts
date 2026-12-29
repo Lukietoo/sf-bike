@@ -30,11 +30,14 @@ function sampleLine(
   return points;
 }
 
+export function waterfrontCenter(z: number): number {
+  return -10 + 0.04 * z + 40 * Math.sin(z / 900);
+}
+
 function embarcaderoPoints(): Array<[number, number]> {
   const points: Array<[number, number]> = [];
   for (let z = -2100; z <= 1500; z += 36) {
-    const shore = 90 + 0.04 * z + 40 * Math.sin(z / 900);
-    points.push([shore - 42, z]);
+    points.push([waterfrontCenter(z), z]);
   }
   return points;
 }

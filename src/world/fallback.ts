@@ -1,3 +1,5 @@
+import { createTraffic } from './traffic';
+import { createStreetscape } from './streetscape';
 import {
   Box3,
   BoxGeometry,
@@ -44,6 +46,7 @@ import { LANDMARKS, landmarkEnu } from './landmarks';
 export interface FallbackWorld {
   group: Group;
   ground: Group;
+  update(seconds: number): void;
   dispose(): void;
 }
 
@@ -74,7 +77,7 @@ function createGroundTexture(): CanvasTexture | null {
   const texture = new CanvasTexture(canvas);
   texture.wrapS = RepeatWrapping;
   texture.wrapT = RepeatWrapping;
-  texture.repeat.set(56, 56);
+  texture.repeat.set(1900, 1900);
   texture.anisotropy = 4;
   return texture;
 }
@@ -275,7 +278,7 @@ function createGoldenGateBridge(): Group {
     new MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.9 }),
   );
   roadway.position.copy(deck.position);
-  roadway.position.y = GOLDEN_GATE_DECK_HEIGHT + 0.08;
+  roadway.position.y = GOLDEN_GATE_DECK_HEIGHT - 0.09;
   roadway.rotation.y = heading;
   roadway.name = 'golden-gate-roadway';
   roadway.receiveShadow = true;
@@ -328,7 +331,7 @@ function appendRoadQuad(
   ];
   const base = positions.length / 3;
   for (const [x, z] of corners) {
-    positions.push(x, sampleFallbackGroundHeight(x, z) + 0.28, z);
+    positions.push(x, sampleFallbackGroundHeight(x, z) + 0.035, z);
   }
   indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
 }
@@ -469,6 +472,9 @@ export function createFallbackWorld(): FallbackWorld {
   group.add(ground);
   group.add(createRoadNetwork());
   group.add(createNamedRoadCorridors());
+  group.add(createStreetscape());
+  const traffic = createTraffic();
+  group.add(traffic.group);
 
   const bayX = shorelineX(0) + FALLBACK_WORLD_SIZE * 0.22;
   group.add(createWaterMesh('fallback-bay', FALLBACK_WORLD_SIZE * 0.48, FALLBACK_WORLD_SIZE, bayX, 0));
@@ -513,6 +519,7 @@ export function createFallbackWorld(): FallbackWorld {
   return {
     group,
     ground,
+    update: traffic.update,
     dispose() {
       const materials = new Set<MeshStandardMaterial>();
       group.traverse((object) => {

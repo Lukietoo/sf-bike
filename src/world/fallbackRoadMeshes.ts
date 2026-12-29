@@ -1,16 +1,7 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  DoubleSide,
-  Group,
-  Mesh,
-  MeshStandardMaterial,
-} from 'three';
+import { asphalt } from './streetTextures';
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
 import { ROAD_CORRIDORS, type RoadCorridor } from './fallbackRoads';
-import {
-  GOLDEN_GATE_DECK_HEIGHT,
-  sampleFallbackGroundHeight,
-} from './fallbackTerrain';
+import { GOLDEN_GATE_DECK_HEIGHT, sampleFallbackGroundHeight } from './fallbackTerrain';
 import { disableDecorativeRaycast } from './fallbackSilhouettes';
 
 function appendRoadQuad(
@@ -41,9 +32,16 @@ function appendRoadQuad(
   indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
 }
 
-function corridorMesh(corridor: RoadCorridor, color: number, yLift: number): Mesh {
+function corridorMesh(
+  corridor: RoadCorridor,
+  color: number,
+  yLift: number,
+  map: ReturnType<typeof asphalt>,
+): Mesh {
   const positions: number[] = [];
   const indices: number[] = [];
+  const uv: number[] = [];
+  let distance = 0;
   const yFor = corridor.draped
     ? (x: number, z: number) => sampleFallbackGroundHeight(x, z) + yLift
     : () => GOLDEN_GATE_DECK_HEIGHT + yLift;
@@ -51,18 +49,23 @@ function corridorMesh(corridor: RoadCorridor, color: number, yLift: number): Mes
   for (let i = 0; i < corridor.points.length - 1; i += 1) {
     const a = corridor.points[i]!;
     const b = corridor.points[i + 1]!;
+    const next = distance + Math.hypot(b[0] - a[0], b[1] - a[1]) / 24;
+    uv.push(0, distance, 1, distance, 1, next, 0, next);
+    distance = next;
     appendRoadQuad(positions, indices, a[0], a[1], b[0], b[1], corridor.width, yFor);
   }
 
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
 
   const mesh = new Mesh(
     geometry,
     new MeshStandardMaterial({
-      color,
+      map,
+      color: map ? 0xffffff : color,
       roughness: 0.88,
       metalness: 0.03,
       side: DoubleSide,
@@ -85,14 +88,17 @@ export function createNamedRoadCorridors(): Group {
     'golden-gate-deck': 0x2f3236,
   };
   const lifts: Record<RoadCorridor['id'], number> = {
-    embarcadero: 0.34,
-    market: 0.36,
+    embarcadero: 0.07,
+    market: 0.06,
     lombard: 0.38,
-    'golden-gate-deck': 0.12,
+    'golden-gate-deck': 0.025,
   };
 
+  const city = asphalt(false);
+  const bridge = asphalt(true);
   for (const corridor of ROAD_CORRIDORS) {
-    group.add(corridorMesh(corridor, colors[corridor.id], lifts[corridor.id]));
+    const map = corridor.id === 'lombard' ? null : corridor.draped ? city : bridge;
+    group.add(corridorMesh(corridor, colors[corridor.id], lifts[corridor.id], map));
   }
 
   disableDecorativeRaycast(group);

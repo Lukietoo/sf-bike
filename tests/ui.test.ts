@@ -398,6 +398,16 @@ describe('settings persistence and world events', () => {
     expect(seen).toEqual([false]);
   });
 
+  it('starts cinematic but remembers an explicit HUD preference', () => {
+    const store = memoryStore();
+    expect(readCleanHud(store)).toBe(true);
+    expect(readCleanHud(null)).toBe(true);
+    storeCleanHud(false, store);
+    expect(readCleanHud(store)).toBe(false);
+    storeCleanHud(true, store);
+    expect(readCleanHud(store)).toBe(true);
+  });
+
   it('persists clean HUD and hydrates saved atmosphere and sound on load', () => {
     const store = memoryStore({
       [ATMOSPHERE_STORAGE_KEY]: 'dusk',

@@ -1,3 +1,4 @@
+import { palmCrownGeometry, palmMaterial } from './streetscape';
 import {
   BoxGeometry,
   ConeGeometry,
@@ -259,7 +260,7 @@ function createEmbarcaderoPiersAndPalms(): Group {
   const pierMaterial = standard(0x8a8174, 0.82, 0.04);
   const pileMaterial = standard(0x5d564c, 0.88, 0.03);
   const palmTrunk = standard(0x8a6a42, 0.78, 0.02);
-  const palmCrown = standard(0x3f7a3a, 0.7, 0.02);
+  const palmCrown = palmMaterial();
 
   const piers = embarcaderoPierStations();
   const pierMesh = new InstancedMesh(new BoxGeometry(46, 1.4, 12), pierMaterial, piers.length);
@@ -291,7 +292,7 @@ function createEmbarcaderoPiersAndPalms(): Group {
 
   const palms = embarcaderoPalmStations();
   const trunks = new InstancedMesh(new CylinderGeometry(0.28, 0.42, 8.4, 6), palmTrunk, palms.length);
-  const crowns = new InstancedMesh(new ConeGeometry(2.6, 3.4, 6), palmCrown, palms.length);
+  const crowns = new InstancedMesh(palmCrownGeometry(), palmCrown, palms.length);
   trunks.name = 'embarcadero-palm-trunks';
   crowns.name = 'embarcadero-palm-crowns';
   palms.forEach((station, index) => {
@@ -301,7 +302,7 @@ function createEmbarcaderoPiersAndPalms(): Group {
     dummyPosition.set(station.x, ground + 4.2, station.z);
     dummyMatrix.compose(dummyPosition, dummyQuaternion, dummyScale);
     trunks.setMatrixAt(index, dummyMatrix);
-    dummyPosition.set(station.x, ground + 9.3, station.z);
+    dummyPosition.set(station.x, ground + 8.32, station.z);
     dummyMatrix.compose(dummyPosition, dummyQuaternion, dummyScale);
     crowns.setMatrixAt(index, dummyMatrix);
   });

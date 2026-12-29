@@ -17,7 +17,7 @@ export const LANDMARKS: readonly Landmark[] = [
     lat: 37.7955,
     lon: -122.3937,
     height: 4,
-    heading: 0.59,
+    heading: 0.084,
     description: 'Ferry Building waterfront, the local ENU origin.',
   },
   {

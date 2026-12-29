@@ -55,7 +55,7 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
     origin: SF_ORIGIN,
     statusMessage: apiKey
       ? 'Loading Google Photorealistic 3D Tiles…'
-      : 'Procedural San Francisco fallback — add a Map Tiles API key for photorealistic 3D.',
+      : 'San Francisco · Procedural city',
   };
 
   const syncFallbackVisibility = (retriesExhausted = false) => {
@@ -123,6 +123,9 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
     },
     update(camera, webglRenderer) {
       sky.update(camera as Camera);
+      if (fallback.group.visible && Math.abs((camera as Camera).position.x) < 1700) {
+        fallback.update(performance.now() / 1000);
+      }
 
       if (!tiles) {
         syncFallbackVisibility();
@@ -179,7 +182,7 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
       apiKey = nextKey?.trim() ? nextKey.trim() : null;
       state.apiKeyConfigured = Boolean(apiKey);
       if (!apiKey) {
-        activateFallback('Procedural San Francisco fallback — add a Map Tiles API key for photorealistic 3D.');
+        activateFallback('San Francisco · Procedural city');
         return;
       }
       activateTiles(apiKey);
