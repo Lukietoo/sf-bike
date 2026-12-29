@@ -58,7 +58,7 @@ export function parseSoundEnabled(value: string | null | undefined): boolean | n
 }
 
 export function parseCleanHud(value: string | null | undefined): boolean {
-  return value === 'on' || value === 'true' || value === '1';
+  return value !== 'off' && value !== 'false' && value !== '0';
 }
 
 export function radarModeLabel(mode: RadarMode): string {
@@ -140,7 +140,7 @@ export function readCleanHud(store: KeyValueStore | null = browserStore()): bool
   try {
     return parseCleanHud(store?.getItem(CLEAN_HUD_STORAGE_KEY));
   } catch {
-    return false;
+    return true;
   }
 }
 

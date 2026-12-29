@@ -82,12 +82,23 @@ describe('bike visual', () => {
     expect(findNamed(visual.root, 'bike-headlight-glow').visible).toBe(true);
   });
 
-  it('adds a stylized cyclist with helmet, torso, and articulated limbs', () => {
+  it('adds a bareheaded cyclist in a suit with articulated limbs', () => {
     const visual = createBikeVisual();
     expect(findNamed(visual.root, 'bike-rider')).toBeTruthy();
     expect(findNamed(visual.root, 'bike-rider-head')).toBeTruthy();
     expect(findNamed(visual.root, 'bike-rider-torso')).toBeTruthy();
-    expect(findNamed(visual.root, 'bike-rider-helmet')).toBeTruthy();
+    expect(findNamed(visual.root, 'bike-rider-hair')).toBeTruthy();
+    expect(visual.root.getObjectByName('bike-rider-helmet')).toBeUndefined();
+    expect(findNamed(visual.root, 'bike-rider-suit-jacket')).toBeTruthy();
+    expect(findNamed(visual.root, 'bike-rider-tie')).toBeTruthy();
+    expect(findNamed(visual.root, 'bike-rider-shirt-collar')).toBeTruthy();
+    const jacket = findNamed(visual.root, 'bike-rider-suit-jacket') as Mesh;
+    // Both trouser legs and both sleeve bones use the wool material, not skin.
+    for (const limbName of ['bike-leg-left', 'bike-leg-right', 'bike-arm-left', 'bike-arm-right']) {
+      const limb = findNamed(visual.root, limbName);
+      expect((limb.children[0] as Mesh).material).toBe(jacket.material);
+      expect((limb.children[1] as Mesh).material).toBe(jacket.material);
+    }
     expect(findNamed(visual.root, 'bike-leg-left')).toBeTruthy();
     expect(findNamed(visual.root, 'bike-leg-right')).toBeTruthy();
     expect(findNamed(visual.root, 'bike-arm-left')).toBeTruthy();
@@ -153,7 +164,7 @@ describe('bike visual', () => {
     expect(rider.visible).toBe(false);
     expect(head.visible).toBe(false);
     expect(torso.visible).toBe(false);
-    expect(findNamed(visual.root, 'bike-rider-helmet').visible).toBe(false);
+    expect(findNamed(visual.root, 'bike-rider-hair').visible).toBe(false);
     expect(visual.body.visible).toBe(false);
     expect(visual.handlebars.visible).toBe(true);
   });
@@ -175,7 +186,7 @@ describe('bike visual', () => {
 
     expect(visual.body.visible).toBe(true);
     expect(findNamed(visual.root, 'bike-rider').visible).toBe(true);
-    expect(findNamed(visual.root, 'bike-rider-helmet').visible).toBe(true);
+    expect(findNamed(visual.root, 'bike-rider-hair').visible).toBe(true);
     expect(findNamed(visual.root, 'bike-front-assembly').visible).toBe(true);
     expect(findNamed(visual.root, 'bike-headlight').visible).toBe(true);
     expect(findNamed(visual.root, 'bike-headlight-glow').visible).toBe(true);
@@ -188,6 +199,20 @@ describe('bike visual', () => {
     });
     expect(culled).toBe(0);
     expect(visual.root.position.x).toBeCloseTo(-7410, 5);
+  });
+
+  it('keeps sleeves connected to animated shoulders while pedaling and turning', () => {
+    const visual = createBikeVisual();
+    for (const steerAngle of [-0.3, 0, 0.3]) {
+      visual.updatePose({ speed: 7, dt: 1 / 60, steerAngle, lean: steerAngle * 0.5,
+        pitch: 0.05, cadence: 90, pedalPhase: 1.4 });
+      visual.root.updateMatrixWorld(true);
+      for (const side of ['left', 'right']) {
+        const cap = findNamed(visual.root, `bike-rider-shoulder-${side}`);
+        const upper = findNamed(visual.root, `bike-arm-${side}-upper`);
+        expect(cap.getWorldPosition(new Vector3()).distanceTo(upper.getWorldPosition(new Vector3()))).toBeLessThan(1e-6);
+      }
+    }
   });
 
   it('moves the rider hands with handlebar steering', () => {

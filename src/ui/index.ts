@@ -126,7 +126,7 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
             <button type="button" data-clean-hud="off">Show HUD</button>
             <button type="button" data-clean-hud="on">Cinematic</button>
           </div>
-          <p class="settings-note">H hides the speed readout, camera pill, and key prompt. H or Esc brings them back. On touch screens, use Settings to restore the HUD.</p>
+          <p class="settings-note">Cinematic is the default. Press H or use Settings to show or hide ride labels.</p>
         </section>
 
         <section class="settings-block">
@@ -387,9 +387,6 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
       if (settingsOpen) {
         setSettingsOpen(false);
         return;
-      }
-      if (cleanHud) {
-        setCleanHud(false);
       }
       if (!isTypingTarget(event.target)) {
         setSettingsOpen(true);

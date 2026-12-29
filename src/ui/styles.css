@@ -321,8 +321,7 @@ body,
 
 #ui-root.clean-hud .speed-readout,
 #ui-root.clean-hud .camera-pill,
-#ui-root.clean-hud .key-pill,
-#ui-root.clean-hud .gear-button {
+#ui-root.clean-hud .key-pill {
   visibility: hidden;
 }
 
@@ -522,10 +521,6 @@ body,
   #ui-root.map-open .touch-ride-controls,
   #ui-root.settings-open .touch-ride-controls {
     display: none;
-  }
-
-  #ui-root.clean-hud .gear-button {
-    visibility: visible;
   }
 
   .radar,

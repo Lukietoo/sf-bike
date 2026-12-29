@@ -1,10 +1,14 @@
 import {
   BoxGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
+  LatheGeometry,
   CylinderGeometry,
   Group,
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
+  Vector2,
   Vector3,
   type Material,
 } from 'three';
@@ -34,8 +38,8 @@ const UP = new Vector3(0, 1, 0);
 const HIP = new Vector3(0, 1.055, -0.235);
 const THIGH_LENGTH = 0.4;
 const CALF_LENGTH = 0.39;
-const UPPER_ARM = 0.32;
-const FOREARM = 0.3;
+const UPPER_ARM = 0.37;
+const FOREARM = 0.35;
 const CRANK_ORIGIN = new Vector3(0, 0.34, -0.04);
 const PEDAL_DROP = 0.1;
 const PEDAL_HALF_WIDTH = 0.1;
@@ -100,20 +104,22 @@ export function createRiderVisual(): RiderVisual {
   root.name = 'bike-rider';
 
   const skinMat = new MeshStandardMaterial({ color: 0xe0b089, roughness: 0.62 });
-  const jerseyMat = new MeshStandardMaterial({ color: 0x1f6f8b, roughness: 0.48 });
-  const jerseyAccentMat = new MeshStandardMaterial({ color: 0xf4c15d, roughness: 0.42 });
-  const shortsMat = new MeshStandardMaterial({ color: 0x1a1d24, roughness: 0.58 });
-  const helmetMat = new MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.32, metalness: 0.08 });
-  const visorMat = new MeshStandardMaterial({ color: 0x1c2430, roughness: 0.22, metalness: 0.35 });
-  const shoeMat = new MeshStandardMaterial({ color: 0x20242c, roughness: 0.5 });
-  const gloveMat = new MeshStandardMaterial({ color: 0x2a211c, roughness: 0.55 });
+  // Matte wool rather than glossy sportswear. Keep the palette legible at chase-camera distance.
+  const suitMat = new MeshStandardMaterial({ color: 0x455464, roughness: 0.92 });
+  const lapelMat = new MeshStandardMaterial({ color: 0x536171, roughness: 0.9 });
+  const shirtMat = new MeshStandardMaterial({ color: 0xe9e7df, roughness: 0.88 });
+  const tieMat = new MeshStandardMaterial({ color: 0x773a3b, roughness: 0.82 });
+  const hairMat = new MeshStandardMaterial({ color: 0x352a25, roughness: 0.92 });
+  const shoeMat = new MeshStandardMaterial({ color: 0x241f1c, roughness: 0.63 });
+  const seamMat = new MeshStandardMaterial({ color: 0x34414d, roughness: 0.95 });
 
   const hips = new Group();
   hips.name = 'bike-rider-hips';
   hips.position.copy(HIP);
   root.add(hips);
 
-  const pelvis = new Mesh(new BoxGeometry(0.22, 0.1, 0.16), shortsMat);
+  const pelvis = new Mesh(new SphereGeometry(1, 12, 8), suitMat);
+  pelvis.scale.set(0.123, 0.078, 0.094);
   pelvis.position.set(0, -0.02, 0.01);
   hips.add(pelvis);
 
@@ -123,16 +129,63 @@ export function createRiderVisual(): RiderVisual {
   torso.rotation.x = 0.92;
   hips.add(torso);
 
-  const chest = new Mesh(new BoxGeometry(0.26, 0.34, 0.15), jerseyMat);
-  chest.position.set(0, 0.2, 0);
-  const stripe = new Mesh(new BoxGeometry(0.265, 0.05, 0.155), jerseyAccentMat);
-  stripe.position.set(0, 0.22, 0);
-  const shoulders = new Mesh(new BoxGeometry(0.36, 0.08, 0.14), jerseyMat);
-  shoulders.position.set(0, 0.36, 0);
-  torso.add(chest, stripe, shoulders);
+  // A tapered, rounded jacket: wider across the shoulder blades, fitted at the
+  // waist, with a hem that overlaps the trouser hips as the legs pedal.
+  const jacket = new Mesh(new LatheGeometry([
+    new Vector2(0, -0.075), new Vector2(0.128, -0.075),
+    new Vector2(0.135, 0.005), new Vector2(0.128, 0.11),
+    new Vector2(0.145, 0.24), new Vector2(0.175, 0.34),
+    new Vector2(0.158, 0.38), new Vector2(0.067, 0.407),
+    new Vector2(0, 0.407),
+  ], 20), suitMat);
+  jacket.name = 'bike-rider-suit-jacket';
+  jacket.scale.z = 0.58;
+  torso.add(jacket);
+  // The sleeve roots must come from the animated jacket shoulders, not a
+  // separate fixed world point. Rounded caps keep the arm joins continuous.
+  const shoulderLocalL = new Vector3(-0.15, 0.34, 0.027);
+  const shoulderLocalR = new Vector3(0.15, 0.34, 0.027);
+  for (const [side, position] of [['left', shoulderLocalL], ['right', shoulderLocalR]] as const) {
+    const cap = new Mesh(new SphereGeometry(0.053, 12, 8), suitMat);
+    cap.position.copy(position);
+    cap.name = `bike-rider-shoulder-${side}`;
+    torso.add(cap);
+  }
+
+  // Rear collar is readable in third-person; the shirt, lapels and tie define
+  // the same suit from the side and front when the camera orbits.
+  const collar = new Mesh(new CylinderGeometry(0.055, 0.064, 0.035, 16), shirtMat);
+  collar.name = 'bike-rider-shirt-collar';
+  collar.position.set(0, 0.411, 0.01);
+  torso.add(collar);
+  torso.add(panel('bike-rider-shirt', shirtMat, [
+    [-0.064, 0.382, 0.090], [-0.036, 0.27, 0.095], [0.036, 0.27, 0.095],
+    [-0.064, 0.382, 0.090], [0.036, 0.27, 0.095], [0.064, 0.382, 0.090],
+    [-0.036, 0.27, 0.095], [0, 0.13, 0.080], [0.036, 0.27, 0.095],
+  ]));
+  torso.add(panel('bike-rider-left-lapel', lapelMat, [
+    [-0.087, 0.378, 0.092], [-0.047, 0.319, 0.101], [-0.091, 0.30, 0.092],
+    [-0.091, 0.30, 0.092], [-0.047, 0.319, 0.101], [0, 0.13, 0.081],
+  ]));
+  torso.add(panel('bike-rider-right-lapel', lapelMat, [
+    [0.087, 0.378, 0.092], [0.091, 0.30, 0.092], [0.047, 0.319, 0.101],
+    [0.091, 0.30, 0.092], [0, 0.13, 0.081], [0.047, 0.319, 0.101],
+  ]));
+  torso.add(panel('bike-rider-tie', tieMat, [
+    [-0.016, 0.375, 0.098], [0, 0.35, 0.108], [0.016, 0.375, 0.098],
+    [-0.010, 0.35, 0.108], [-0.014, 0.27, 0.103], [0.014, 0.27, 0.103],
+    [-0.014, 0.27, 0.103], [-0.017, 0.19, 0.095], [0.017, 0.19, 0.095],
+    [-0.017, 0.19, 0.095], [0, 0.165, 0.091], [0.017, 0.19, 0.095],
+    [-0.014, 0.27, 0.103], [0.017, 0.19, 0.095], [0.014, 0.27, 0.103],
+    [-0.010, 0.35, 0.108], [0.014, 0.27, 0.103], [0.010, 0.35, 0.108],
+  ]));
+  // A subtle rear vent, not a bright jersey stripe.
+  const vent = new Mesh(new BoxGeometry(0.008, 0.071, 0.006), seamMat);
+  vent.position.set(0, -0.029, -0.079);
+  torso.add(vent);
 
   const neck = new Mesh(new CylinderGeometry(0.038, 0.042, 0.07, 8), skinMat);
-  neck.position.set(0, 0.42, 0.01);
+  neck.position.set(0, 0.448, 0.01);
   torso.add(neck);
 
   const head = new Group();
@@ -141,20 +194,53 @@ export function createRiderVisual(): RiderVisual {
   head.rotation.x = -0.55;
   torso.add(head);
 
-  const skull = new Mesh(new SphereGeometry(0.095, 12, 10), skinMat);
-  const helmet = new Mesh(new SphereGeometry(0.112, 12, 10), helmetMat);
-  helmet.name = 'bike-rider-helmet';
-  helmet.frustumCulled = false;
-  helmet.scale.set(1.02, 0.92, 1.08);
-  helmet.position.set(0, 0.03, -0.01);
-  const visor = new Mesh(new BoxGeometry(0.12, 0.028, 0.05), visorMat);
-  visor.position.set(0, 0.01, 0.09);
-  head.add(skull, helmet, visor);
+  const skull = new Mesh(new SphereGeometry(1, 20, 14), skinMat);
+  skull.name = 'bike-rider-face';
+  skull.scale.set(0.079, 0.105, 0.086);
+  // A close-cropped scalp with a higher hairline at the forehead and
+  // shorter sides at the temples. It conforms to the head (no helmet shell).
+  const hairGeometry = new SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+  const positions = hairGeometry.getAttribute('position');
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
+    const theta = Math.acos(Math.min(1, Math.max(0, y)));
+    const horizontal = Math.hypot(x, z);
+    if (horizontal < 1e-6) continue;
+    const forward = z / horizontal;
+    const edge = 1.63 - 0.57 * forward;
+    const angle = theta * edge / (Math.PI / 2);
+    positions.setXYZ(i, x / horizontal * Math.sin(angle), Math.cos(angle), forward * Math.sin(angle));
+  }
+  hairGeometry.computeVertexNormals();
+  const hair = new Mesh(hairGeometry, hairMat);
+  hair.name = 'bike-rider-hair';
+  hair.scale.set(0.081, 0.111, 0.088);
+  head.add(skull, hair);
 
-  const leftLeg = createLimb('bike-leg-left', shortsMat, skinMat, shoeMat, 0.055, 0.045, true);
-  const rightLeg = createLimb('bike-leg-right', shortsMat, skinMat, shoeMat, 0.055, 0.045, true);
-  const leftArm = createLimb('bike-arm-left', jerseyMat, skinMat, gloveMat, 0.042, 0.034, false);
-  const rightArm = createLimb('bike-arm-right', jerseyMat, skinMat, gloveMat, 0.042, 0.034, false);
+  for (const side of [-1, 1]) {
+    const ear = new Mesh(new SphereGeometry(1, 8, 6), skinMat);
+    ear.scale.set(0.016, 0.024, 0.015);
+    ear.position.set(side * 0.079, -0.006, -0.002);
+    const eye = new Mesh(new SphereGeometry(0.005, 8, 6), hairMat);
+    eye.position.set(side * 0.031, 0.009, 0.08);
+    head.add(ear, eye);
+  }
+  const nose = new Mesh(new SphereGeometry(1, 8, 6), skinMat);
+  nose.scale.set(0.014, 0.024, 0.015);
+  nose.position.set(0, -0.011, 0.085);
+  head.add(nose);
+
+  const leftLeg = createLimb('bike-leg-left', suitMat, suitMat, shoeMat, 0.063, 0.045, true);
+  const rightLeg = createLimb('bike-leg-right', suitMat, suitMat, shoeMat, 0.063, 0.045, true);
+  const leftArm = createLimb('bike-arm-left', suitMat, suitMat, skinMat, 0.052, 0.039, false);
+  const rightArm = createLimb('bike-arm-right', suitMat, suitMat, skinMat, 0.052, 0.039, false);
+  for (const arm of [leftArm, rightArm]) {
+    // Parent to the sleeve so each white cuff tracks its moving wrist.
+    const cuff = new Mesh(new CylinderGeometry(0.034, 0.034, 0.105, 10), shirtMat);
+    cuff.position.y = 0.96;
+    cuff.name = 'bike-rider-shirt-cuff';
+    arm.lower.add(cuff);
+  }
   root.add(leftLeg.root, rightLeg.root, leftArm.root, rightArm.root);
 
   const hipL = new Vector3();
@@ -195,10 +281,10 @@ export function createRiderVisual(): RiderVisual {
     pole.set(0.16, 0.72, 0.18);
     placeLimb(rightLeg, hipR, pedalR, THIGH_LENGTH, CALF_LENGTH, pole);
 
-    const shoulderY = 1.28 + bob * 0.6;
-    const shoulderZ = 0.16;
-    shoulderL.set(-0.17, shoulderY, shoulderZ);
-    shoulderR.set(0.17, shoulderY, shoulderZ);
+    shoulderL.copy(shoulderLocalL).applyQuaternion(torso.quaternion).add(torso.position)
+      .applyQuaternion(hips.quaternion).add(hips.position);
+    shoulderR.copy(shoulderLocalR).applyQuaternion(torso.quaternion).add(torso.position)
+      .applyQuaternion(hips.quaternion).add(hips.position);
     handlebarGripPosition(pose.steerAngle, -1, gripL);
     handlebarGripPosition(pose.steerAngle, 1, gripR);
 
@@ -225,13 +311,27 @@ export function createRiderVisual(): RiderVisual {
       root.visible = visible;
       head.visible = visible;
       torso.visible = visible;
-      helmet.visible = visible;
       root.traverse((node) => {
         node.visible = visible;
       });
     },
     update,
   };
+}
+
+function panel(name: string, material: Material, vertices: number[][]): Mesh {
+  const geometry = new BufferGeometry();
+  const faces: number[] = [];
+  for (let i = 0; i < vertices.length; i += 3) {
+    const [a, b, c] = vertices.slice(i, i + 3) as [number[], number[], number[]];
+    const winding = (b[0]! - a[0]!) * (c[1]! - a[1]!) - (b[1]! - a[1]!) * (c[0]! - a[0]!);
+    faces.push(...a, ...(winding > 0 ? b : c), ...(winding > 0 ? c : b));
+  }
+  geometry.setAttribute('position', new Float32BufferAttribute(faces, 3));
+  geometry.computeVertexNormals();
+  const mesh = new Mesh(geometry, material);
+  mesh.name = name;
+  return mesh;
 }
 
 interface LimbRig {
@@ -255,11 +355,13 @@ function createLimb(
   root.name = name;
   const upper = boneMesh(upperRadius, upperMat);
   const lower = boneMesh(lowerRadius, lowerMat);
+  upper.name = `${name}-upper`;
+  lower.name = `${name}-lower`;
   const joint = new Mesh(new SphereGeometry(isLeg ? 0.048 : 0.036, 8, 6), lowerMat);
   joint.name = `${name}-joint`;
-  const end = isLeg
-    ? new Mesh(new BoxGeometry(0.07, 0.045, 0.16), endMat)
-    : new Mesh(new BoxGeometry(0.055, 0.04, 0.07), endMat);
+  const end = new Mesh(new SphereGeometry(1, 10, 8), endMat);
+  if (isLeg) end.scale.set(0.037, 0.025, 0.083);
+  else end.scale.set(0.027, 0.023, 0.037);
   end.name = isLeg ? `${name}-shoe` : `${name}-hand`;
   root.add(upper, lower, joint, end);
   return { root, upper, lower, joint, end };
