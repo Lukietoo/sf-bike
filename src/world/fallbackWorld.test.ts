@@ -1,6 +1,7 @@
-import { InstancedMesh, Mesh, Scene, type WebGLRenderer } from 'three';
+import { Group, InstancedMesh, Mesh, Scene, Vector3, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createFallbackWorld } from './fallback';
+import { FALLBACK_WORLD_SEGMENTS } from './constants';
 import { FALLBACK_SILHOUETTE_IDS, getFallbackSilhouette } from './fallbackLandmarks';
 import { sampleFallbackGroundHeight, sampleFallbackHeight } from './fallbackTerrain';
 import { createWorld } from './index';
@@ -67,7 +68,50 @@ describe('fallback world silhouettes and decorative raycasts', () => {
     expect(hits).toHaveLength(0);
 
     const ground = world.group.getObjectByName('fallback-ground');
-    expect(ground).toBeInstanceOf(Mesh);
+    expect(ground).toBeInstanceOf(Group);
+    world.dispose();
+  });
+
+  it('partitions the complete ground grid into bounded draws without changing vertices or triangles', () => {
+    const world = createFallbackWorld();
+    const meshes = world.ground.children as Mesh[];
+    const original = meshes[0]!.geometry;
+    const segments = FALLBACK_WORLD_SEGMENTS;
+    const stride = segments + 1;
+    const seen = new Uint8Array(segments * segments);
+    const vertex = new Vector3();
+    let valid = true;
+
+    expect(meshes.length).toBeGreaterThan(1);
+    expect(original.attributes.position!.count).toBe(stride * stride);
+    for (const mesh of meshes) {
+      const { geometry } = mesh;
+      for (const name of ['position', 'normal', 'uv', 'color']) {
+        expect(geometry.attributes[name]).toBe(original.attributes[name]);
+      }
+      expect(mesh.material).toBe(meshes[0]!.material);
+      expect(mesh.receiveShadow).toBe(true);
+      expect(mesh.castShadow).toBe(false);
+      expect(mesh.frustumCulled).toBe(true);
+      const indices = geometry.getIndex()!;
+      for (let i = 0; i < indices.count; i += 6) {
+        const a = indices.getX(i);
+        const row = Math.floor(a / stride);
+        const col = a % stride;
+        const cell = row * segments + col;
+        const expected = [a, a + stride, a + 1, a + stride, a + stride + 1, a + 1];
+        valid &&= row < segments && col < segments && seen[cell] === 0;
+        seen[cell] = 1;
+        for (let j = 0; j < 6; j++) {
+          valid &&= indices.getX(i + j) === expected[j];
+          vertex.fromBufferAttribute(geometry.attributes.position!, indices.getX(i + j));
+          valid &&= geometry.boundingBox!.containsPoint(vertex);
+          valid &&= vertex.distanceTo(geometry.boundingSphere!.center) <= geometry.boundingSphere!.radius + 1e-8;
+        }
+      }
+    }
+    expect(valid).toBe(true);
+    expect(seen.every((cell) => cell === 1)).toBe(true);
     world.dispose();
   });
 

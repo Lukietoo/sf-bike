@@ -1,4 +1,5 @@
 import {
+  Box3,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -13,6 +14,7 @@ import {
   MeshStandardMaterial,
   PlaneGeometry,
   RepeatWrapping,
+  Sphere,
   SphereGeometry,
   TubeGeometry,
   Vector3,
@@ -41,7 +43,7 @@ import { LANDMARKS, landmarkEnu } from './landmarks';
 
 export interface FallbackWorld {
   group: Group;
-  ground: Mesh;
+  ground: Group;
   dispose(): void;
 }
 
@@ -77,7 +79,7 @@ function createGroundTexture(): CanvasTexture | null {
   return texture;
 }
 
-function createGroundMesh(): Mesh {
+function createGroundMesh(): Group {
   const geometry = new PlaneGeometry(
     FALLBACK_WORLD_SIZE,
     FALLBACK_WORLD_SIZE,
@@ -106,19 +108,50 @@ function createGroundMesh(): Mesh {
   geometry.computeVertexNormals();
 
   const texture = createGroundTexture();
-  const ground = new Mesh(
-    geometry,
-    new MeshStandardMaterial({
-      map: texture,
-      vertexColors: true,
-      color: new Color(0xffffff),
-      roughness: 0.92,
-      metalness: 0.02,
-    }),
-  );
-  ground.receiveShadow = true;
-  ground.castShadow = false;
+  const material = new MeshStandardMaterial({
+    map: texture,
+    vertexColors: true,
+    color: new Color(0xffffff),
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const ground = new Group();
   ground.name = 'fallback-ground';
+
+  // Keep the original grid, UVs and globally computed normals intact. Each
+  // draw gets a local bounding volume so Three can skip offscreen terrain.
+  // The shared attributes avoid duplicating data along chunk boundaries.
+  const segments = FALLBACK_WORLD_SEGMENTS;
+  const chunkSize = 40;
+  const stride = segments + 1;
+  const sourceIndex = geometry.getIndex()!;
+  const vertex = new Vector3();
+  for (let row = 0; row < segments; row += chunkSize) {
+    for (let col = 0; col < segments; col += chunkSize) {
+      const endRow = Math.min(row + chunkSize, segments);
+      const endCol = Math.min(col + chunkSize, segments);
+      const chunk = new BufferGeometry();
+      for (const [name, attribute] of Object.entries(geometry.attributes)) {
+        chunk.setAttribute(name, attribute);
+      }
+      const indices: number[] = [];
+      const bounds = new Box3();
+      for (let y = row; y <= endRow; y++) {
+        for (let x = col; x <= endCol; x++) {
+          bounds.expandByPoint(vertex.fromBufferAttribute(positions, y * stride + x));
+          if (y === endRow || x === endCol) continue;
+          const indexOffset = (y * segments + x) * 6;
+          for (let i = 0; i < 6; i++) indices.push(sourceIndex.getX(indexOffset + i));
+        }
+      }
+      chunk.setIndex(indices);
+      chunk.boundingBox = bounds;
+      chunk.boundingSphere = bounds.getBoundingSphere(new Sphere());
+      const mesh = new Mesh(chunk, material);
+      mesh.receiveShadow = true;
+      ground.add(mesh);
+    }
+  }
   return ground;
 }
 
@@ -481,18 +514,20 @@ export function createFallbackWorld(): FallbackWorld {
     group,
     ground,
     dispose() {
+      const materials = new Set<MeshStandardMaterial>();
       group.traverse((object) => {
         if (object instanceof Mesh) {
           object.geometry.dispose();
           const material = object.material;
-          const materials = Array.isArray(material) ? material : [material];
-          for (const entry of materials) {
-            const mapped = entry as MeshStandardMaterial;
-            mapped.map?.dispose();
-            entry.dispose();
+          for (const entry of Array.isArray(material) ? material : [material]) {
+            materials.add(entry as MeshStandardMaterial);
           }
         }
       });
+      for (const material of materials) {
+        material.map?.dispose();
+        material.dispose();
+      }
     },
   };
 }
