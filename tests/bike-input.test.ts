@@ -219,3 +219,74 @@ describe('bike input controller', () => {
     input.dispose();
   });
 });
+
+describe('touch ride controls', () => {
+  const control = (code: string) => {
+    const attributes = new Map([['data-ride-control', code]]);
+    const element = {
+      tagName: 'BUTTON',
+      closest: (selector: string) => selector === '[data-ride-control]' ? element : null,
+      getAttribute: (name: string) => attributes.get(name) ?? null,
+      setAttribute: (name: string, value: string) => { attributes.set(name, value); },
+      removeAttribute: (name: string) => { attributes.delete(name); },
+      setPointerCapture() {},
+    };
+    return { element, attributes };
+  };
+
+  it('supports independent pedal and steer holds, capture loss, and modal release', () => {
+    const fake = new FakeWindow();
+    const input = createInputController(fake as unknown as Window);
+    const pedal = control('KeyW');
+    const right = control('KeyD');
+    const brake = control('KeyS');
+    const down = (target: typeof pedal, pointerId: number) =>
+      fake.dispatch('pointerdown', { button: 0, target: target.element, pointerId, preventDefault() {} } as unknown as Event);
+    const end = (type: string, pointerId: number) =>
+      fake.dispatch(type, {pointerId} as unknown as Event);
+
+    down(pedal, 1);
+    down(right, 2);
+    expect(input.sample()).toEqual({ pedal: 1, brake: 0, steer: 1, sprint: false });
+    expect(pedal.attributes.has('data-held')).toBe(true);
+    expect(getCameraLook().dragging).toBe(false);
+    end('lostpointercapture', 2);
+    expect(input.sample().steer).toBe(0);
+    expect(input.sample().pedal).toBe(1);
+    expect(right.attributes.has('data-held')).toBe(false);
+    down(brake, 3);
+    expect(input.sample().brake).toBe(1);
+    input.setBlocked(true);
+    expect(input.sample()).toEqual({ pedal: 0, brake: 0, steer: 0, sprint: false });
+    expect(pedal.attributes.has('data-held')).toBe(false);
+    expect(brake.attributes.has('data-held')).toBe(false);
+    down(right, 4);
+    input.setBlocked(false);
+    expect(input.sample().steer).toBe(0);
+    down(pedal, 5);
+    end('pointercancel', 5);
+    expect(input.sample().pedal).toBe(0);
+    input.dispose();
+  });
+
+  it('keeps keyboard input independent and clears all momentary touch holds on blur', () => {
+    const fake = new FakeWindow();
+    const input = createInputController(fake as unknown as Window);
+    const pedal = control('KeyW');
+    const event = (pointerId: number) =>
+      ({ button: 0, target: pedal.element, pointerId, preventDefault() {} } as unknown as Event);
+    fake.dispatch('keydown', { code: 'KeyW', repeat: false, preventDefault() {} } as unknown as Event);
+    fake.dispatch('pointerdown', event(1));
+    fake.dispatch('pointerdown', event(2));
+    fake.dispatch('pointerup', { pointerId: 1 } as unknown as Event);
+    expect(pedal.attributes.has('data-held')).toBe(true);
+    fake.dispatch('pointerup', { pointerId: 2 } as unknown as Event);
+    expect(input.sample().pedal).toBe(1);
+    expect(pedal.attributes.has('data-held')).toBe(false);
+    fake.dispatch('pointerdown', event(3));
+    fake.dispatch('blur', {} as Event);
+    expect(input.sample().pedal).toBe(0);
+    expect(pedal.attributes.has('data-held')).toBe(false);
+    input.dispose();
+  });
+});

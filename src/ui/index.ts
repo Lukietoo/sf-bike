@@ -41,6 +41,17 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
       <canvas data-ui="radar" width="168" height="168"></canvas>
     </button>
 
+    <div class="touch-ride-controls" role="group" aria-label="Touch ride controls">
+      <div class="touch-steer">
+        <button type="button" data-ride-control="KeyA" aria-label="Steer left">←</button>
+        <button type="button" data-ride-control="KeyD" aria-label="Steer right">→</button>
+      </div>
+      <div class="touch-drive">
+        <button type="button" data-ride-control="KeyS" aria-label="Brake">Brake</button>
+        <button type="button" data-ride-control="KeyW" aria-label="Pedal">Pedal</button>
+      </div>
+    </div>
+
     <div class="map-overlay" data-ui="map-overlay" hidden>
       <div class="map-sheet">
         <div class="map-sheet-head">
@@ -115,7 +126,7 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
             <button type="button" data-clean-hud="off">Show HUD</button>
             <button type="button" data-clean-hud="on">Cinematic</button>
           </div>
-          <p class="settings-note">H hides the speed readout, camera pill, and key prompt. H or Esc brings them back.</p>
+          <p class="settings-note">H hides the speed readout, camera pill, and key prompt. H or Esc brings them back. On touch screens, use Settings to restore the HUD.</p>
         </section>
 
         <section class="settings-block">
@@ -127,7 +138,8 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
             <div><dt>Shift</dt><dd>Sprint</dd></div>
             <div><dt>V</dt><dd>Toggle camera</dd></div>
             <div><dt>B</dt><dd>Bike bell</dd></div>
-            <div><dt>Mouse drag</dt><dd>Look around</dd></div>
+            <div><dt>Mouse or touch drag</dt><dd>Look around</dd></div>
+            <div><dt>Touch</dt><dd>Hold Pedal, Brake, or steer arrows</dd></div>
             <div><dt>H</dt><dd>Clean HUD</dd></div>
             <div><dt>M</dt><dd>Open / close city map</dd></div>
             <div><dt>Esc</dt><dd>Settings, or close map</dd></div>

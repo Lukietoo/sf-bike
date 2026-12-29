@@ -26,6 +26,7 @@ body,
 
 #viewport {
   display: block;
+  touch-action: none;
   width: 100%;
   height: 100%;
 }
@@ -462,5 +463,90 @@ body,
   .attribution {
     max-width: calc(100vw - 180px);
     bottom: 56px;
+  }
+}
+
+/* Touch devices need actual ride controls and a way out of cinematic mode. */
+.touch-ride-controls {
+  display: none;
+}
+
+@media (any-pointer: coarse) {
+  .touch-ride-controls {
+    position: absolute;
+    inset-inline: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+  }
+
+  .touch-steer,
+  .touch-drive {
+    display: flex;
+    gap: 6px;
+  }
+
+  .touch-ride-controls button {
+    min-width: 52px;
+    min-height: 56px;
+    padding: 0 10px;
+    border: 1px solid rgba(244, 247, 251, 0.5);
+    border-radius: 12px;
+    background: rgba(8, 14, 22, 0.78);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 650;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    pointer-events: auto;
+  }
+
+  .touch-steer button {
+    font-size: 23px;
+  }
+
+  .touch-ride-controls button[data-ride-control="KeyW"] {
+    color: var(--gold);
+    border-color: var(--gold);
+  }
+
+  .touch-ride-controls button[data-held] {
+    color: #081018;
+    background: var(--gold);
+  }
+
+  #ui-root.map-open .touch-ride-controls,
+  #ui-root.settings-open .touch-ride-controls {
+    display: none;
+  }
+
+  #ui-root.clean-hud .gear-button {
+    visibility: visible;
+  }
+
+  .radar,
+  .camera-pill {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .attribution {
+    left: auto;
+    right: 14px;
+    bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+    transform: none;
+    max-width: min(520px, calc(100vw - 186px));
+    text-align: right;
+  }
+}
+
+@media (any-pointer: coarse) and (max-height: 400px) {
+  .radar,
+  .radar canvas {
+    width: 100px;
+    height: 100px;
   }
 }

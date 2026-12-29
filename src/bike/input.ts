@@ -51,6 +51,7 @@ export function canStartCameraLook(target: EventTarget | null): boolean {
 
 export function createInputController(target: Window = window): InputController {
   const pressed = new Set<string>();
+  const touchControls = new Map<number, { code: string; control: Element }>();
   let cameraToggle = false;
   let blocked = false;
   let lookPointerId: number | null = null;
@@ -96,8 +97,22 @@ export function createInputController(target: Window = window): InputController 
     pressed.delete(event.code);
   };
 
+  const releaseTouch = (pointerId: number) => {
+    const active = touchControls.get(pointerId);
+    if (!active) {
+      return;
+    }
+    touchControls.delete(pointerId);
+    if (![...touchControls.values()].some(({ control }) => control === active.control)) {
+      active.control.removeAttribute('data-held');
+    }
+  };
+
   const onBlur = () => {
     pressed.clear();
+    for (const id of touchControls.keys()) {
+      releaseTouch(id);
+    }
     cameraToggle = false;
     endLook();
   };
@@ -116,7 +131,19 @@ export function createInputController(target: Window = window): InputController 
   };
 
   const onPointerDown = (event: PointerEvent) => {
-    if (blocked || event.button !== 0 || !canStartCameraLook(event.target)) {
+    if (blocked || event.button !== 0) {
+      return;
+    }
+    const control = (event.target as Element | null)?.closest?.('[data-ride-control]');
+    const code = control?.getAttribute('data-ride-control');
+    if (control && code && ['KeyW', 'KeyS', 'KeyA', 'KeyD'].includes(code)) {
+      touchControls.set(event.pointerId, { code, control });
+      control.setAttribute('data-held', '');
+      control.setPointerCapture?.(event.pointerId);
+      event.preventDefault();
+      return;
+    }
+    if (lookPointerId !== null || !canStartCameraLook(event.target)) {
       return;
     }
     lookPointerId = event.pointerId;
@@ -139,6 +166,7 @@ export function createInputController(target: Window = window): InputController 
   };
 
   const onPointerUp = (event: PointerEvent) => {
+    releaseTouch(event.pointerId);
     if (lookPointerId === null || event.pointerId !== lookPointerId) {
       return;
     }
@@ -154,17 +182,20 @@ export function createInputController(target: Window = window): InputController 
     target.addEventListener('pointermove', onPointerMove);
     target.addEventListener('pointerup', onPointerUp);
     target.addEventListener('pointercancel', onPointerUp);
+    target.addEventListener('lostpointercapture', onPointerUp);
   }
 
+  const isPressed = (code: string): boolean =>
+    pressed.has(code) || [...touchControls.values()].some((active) => active.code === code);
   const axis = (negative: Set<string>, positive: Set<string>): number => {
     let value = 0;
     for (const code of negative) {
-      if (pressed.has(code)) {
+      if (isPressed(code)) {
         value -= 1;
       }
     }
     for (const code of positive) {
-      if (pressed.has(code)) {
+      if (isPressed(code)) {
         value += 1;
       }
     }
@@ -173,9 +204,9 @@ export function createInputController(target: Window = window): InputController 
 
   return {
     sample() {
-      const pedal = [...PEDAL_KEYS].some((code) => pressed.has(code)) ? 1 : 0;
-      const brake = [...BRAKE_KEYS].some((code) => pressed.has(code)) || pressed.has('Space') ? 1 : 0;
-      const sprint = [...SPRINT_KEYS].some((code) => pressed.has(code));
+      const pedal = [...PEDAL_KEYS].some(isPressed) ? 1 : 0;
+      const brake = [...BRAKE_KEYS].some(isPressed) || isPressed('Space') ? 1 : 0;
+      const sprint = [...SPRINT_KEYS].some(isPressed);
       return {
         pedal,
         brake,
@@ -204,8 +235,9 @@ export function createInputController(target: Window = window): InputController 
         target.removeEventListener('pointermove', onPointerMove);
         target.removeEventListener('pointerup', onPointerUp);
         target.removeEventListener('pointercancel', onPointerUp);
+        target.removeEventListener('lostpointercapture', onPointerUp);
       }
-      endLook();
+      onBlur();
       audio?.dispose();
     },
   };
