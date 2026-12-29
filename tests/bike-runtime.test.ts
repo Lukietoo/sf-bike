@@ -74,3 +74,13 @@ describe('bike runtime camera and teleport visibility', () => {
     expect(findNamed(root, 'bike-handlebars').visible).toBe(true);
   });
 });
+
+it('leans into a right turn toward east when riding north', () => {
+  const bike = createBike(new Scene(), { x: 0, y: 0, z: 0 }, 0);
+  bike.state.speed = 8;
+  bike.update(0.05, { pedal: 1, steer: 1, brake: 0, sprint: false }, {
+    point: bike.state.position, normal: { x: 0, y: 1, z: 0 }, height: 0, source: 'analytic',
+  });
+  expect(bike.state.position.x).toBeGreaterThan(0);
+  expect(findNamed(bike.object as Object3D, 'bike-pose').rotation.z).toBeLessThan(0);
+});
