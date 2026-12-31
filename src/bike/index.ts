@@ -38,7 +38,8 @@ export function createBike(scene: Scene, position: Vec3, heading: number): BikeR
         speed: state.speed,
         dt,
         steerAngle: ride.steerAngle,
-        lean: ride.lean,
+        // A negative Z roll tilts the rider toward +X, the inside of a right turn.
+        lean: -ride.lean,
         pitch: ride.pitch,
         cadence: ride.cadence,
         pedalPhase: ride.pedalPhase,

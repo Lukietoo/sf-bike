@@ -1,1 +1,8 @@
 @import "./ui/styles.css";
+
+/* East (+X) should be on the right when facing north (+Z). Three's
+   right-handed camera projects it on the left. Correct the scene only,
+   leaving the already east-right radar and all touch targets unchanged. */
+#viewport {
+  transform: scaleX(-1);
+}
