@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LANDMARKS } from '../src/world/landmarks';
+import { LANDMARKS, landmarkEnu } from '../src/world/landmarks';
 import { geodeticToLocal, landmarkLocal, SF_UI_ORIGIN } from '../src/ui/geo';
 import {
   appendTrailPoint,
@@ -89,6 +89,16 @@ describe('minimal speed readout', () => {
 });
 
 describe('map projection helpers', () => {
+  it('puts landmarks where the world puts them, not metres away', () => {
+    // The map used a flat-earth degrees-to-metres scale, which drifted up to ~19 m from the
+    // world's ENU frame at Sutro Baths, so the rider dot and its landmark pin disagreed.
+    for (const landmark of LANDMARKS) {
+      const world = landmarkEnu(landmark);
+      const map = landmarkLocal(landmark);
+      expect(Math.hypot(map.x - world.x, map.z - world.z), landmark.id).toBeLessThan(0.5);
+    }
+  });
+
   it('places the Embarcadero origin at the local origin', () => {
     const origin = geodeticToLocal(SF_UI_ORIGIN.lat, SF_UI_ORIGIN.lon);
     expect(origin.x).toBeCloseTo(0, 6);
