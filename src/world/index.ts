@@ -17,7 +17,7 @@ import { createSkyRig, type SkyRig } from './sky';
 import { createTerrainSmoother } from './terrainFilter';
 import { sampleWorldTerrain } from './terrainQuery';
 import { createPhotorealisticTiles, type PhotorealisticTiles } from './tiles';
-import type { Landmark, LandmarkPose, TerrainHit, WorldRuntime, WorldState } from '../types';
+import type { Landmark, LandmarkPose, TerrainHit, TilesProvider, WorldRuntime, WorldState } from '../types';
 
 export { LANDMARKS, getLandmark, nearestLandmark } from './landmarks';
 export { geodeticToEnu, enuToGeodetic, geodeticToEcef, ecefToGeodetic } from './coordinates';
@@ -35,6 +35,7 @@ export interface CreateWorldOptions {
   scene: Scene;
   renderer: WebGLRenderer;
   apiKey: string | null;
+  provider?: TilesProvider;
 }
 
 export function createWorld(options: CreateWorldOptions): WorldRuntime {
@@ -50,6 +51,7 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
   const state: WorldState = {
     mode: 'fallback',
     apiKeyConfigured: Boolean(apiKey),
+    tilesProvider: options.provider ?? 'google',
     tilesReady: false,
     attributions: [],
     origin: SF_ORIGIN,
@@ -59,14 +61,14 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
   };
 
   const syncFallbackVisibility = (retriesExhausted = false) => {
-    applyFallbackWorldVisibility(
-      fallback.group,
-      shouldShowFallbackWorld({
-        mode: state.mode,
-        tilesReady: state.tilesReady,
-        retriesExhausted,
-      }),
-    );
+    const fallbackVisible = shouldShowFallbackWorld({
+      mode: state.mode,
+      tilesReady: state.tilesReady,
+      retriesExhausted,
+    });
+    applyFallbackWorldVisibility(fallback.group, fallbackVisible);
+    // Never draw the procedural and Google worlds together.
+    if (tiles) tiles.group.visible = !fallbackVisible;
   };
 
   const activateFallback = (message: string | null) => {
@@ -85,7 +87,8 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
 
   const activateTiles = (key: string) => {
     try {
-      tiles = createPhotorealisticTiles(key, renderer);
+      if (tiles) activateFallback(null);
+      tiles = createPhotorealisticTiles(key, renderer, state.tilesProvider);
       scene.add(tiles.group);
       state.mode = 'photorealistic';
       state.apiKeyConfigured = true;
@@ -139,10 +142,7 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
       state.statusMessage = tiles.getStatusMessage();
 
       if (tiles.retriesExhausted()) {
-        state.mode = 'fallback';
-        state.tilesReady = false;
-        state.statusMessage = tiles.getStatusMessage();
-        syncFallbackVisibility(true);
+        activateFallback(tiles.getStatusMessage());
         return;
       }
 
@@ -152,7 +152,7 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
       const hit = sampleWorldTerrain(
         x,
         z,
-        tiles?.group ?? null,
+        tiles && state.tilesReady ? tiles.group : null,
         fallbackRootForSampling(fallback.group),
       );
       return smoother.smooth(hit, x, z);
@@ -166,7 +166,7 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
       const sampled = sampleWorldTerrain(
         point.x,
         point.z,
-        tiles?.group ?? null,
+        tiles && state.tilesReady ? tiles.group : null,
         fallbackRootForSampling(fallback.group),
       );
       smoother.reset();
@@ -178,7 +178,8 @@ export function createWorld(options: CreateWorldOptions): WorldRuntime {
     nearestLandmark(x, z): Landmark | null {
       return nearestLandmark(x, z);
     },
-    async setApiKey(nextKey) {
+    async setApiKey(nextKey, provider = state.tilesProvider) {
+      state.tilesProvider = provider;
       apiKey = nextKey?.trim() ? nextKey.trim() : null;
       state.apiKeyConfigured = Boolean(apiKey);
       if (!apiKey) {

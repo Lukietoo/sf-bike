@@ -1,5 +1,5 @@
 import './styles.css';
-import type { BikeState, Landmark, UiCallbacks, UiRuntime, WorldState } from '../types';
+import type { BikeState, Landmark, UiCallbacks, TilesProvider, UiRuntime, WorldState } from '../types';
 import { createMapView } from './minimapView';
 import {
   applyAtmosphere,
@@ -22,7 +22,7 @@ import {
   type SpeedUnit,
 } from './telemetry';
 
-export { clearStoredApiKey, readConfiguredApiKey, storeApiKey } from './apiKey';
+export { clearStoredApiKey, readConfiguredTileAccess, storeApiKey } from './apiKey';
 
 export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
   root.innerHTML = `
@@ -35,7 +35,7 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
     <button type="button" class="gear-button" data-ui="open-settings" aria-label="Open settings">
       <span aria-hidden="true">⚙</span>
     </button>
-    <button type="button" class="key-pill" data-ui="key-pill" hidden>Add Map Tiles key</button>
+    <button type="button" class="key-pill" data-ui="key-pill" hidden>Enable real imagery</button>
 
     <button type="button" class="radar" data-ui="radar-button" aria-label="Open San Francisco map">
       <canvas data-ui="radar" width="168" height="168"></canvas>
@@ -147,7 +147,7 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
         </section>
 
         <section class="settings-block" data-ui="api-section">
-          <h3>Google Maps 3D Tiles</h3>
+          <h3>Real city imagery</h3>
           <div class="mode-status">
             <span class="status-dot" data-ui="tiles-dot"></span>
             <div>
@@ -155,16 +155,16 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
               <p data-ui="tiles-copy">The procedural city is rideable without a key.</p>
             </div>
           </div>
-          <ol class="setup-steps">
-            <li>Create a Google Cloud project with billing enabled.</li>
-            <li>Enable the <strong>Map Tiles API</strong> (<code>tile.googleapis.com</code>).</li>
-            <li>Create an API key and restrict it to the Map Tiles API.</li>
-            <li>Paste the key below, or set <code>VITE_GOOGLE_MAPS_API_KEY</code>.</li>
-          </ol>
           <form data-ui="key-form">
-            <label class="field-label" for="sf-bike-api-key">Map Tiles API key</label>
-            <input id="sf-bike-api-key" data-ui="key-input" type="password" autocomplete="off" placeholder="AIza…" />
-            <p class="settings-note">The key stays in this browser’s localStorage.</p>
+            <label class="field-label" for="sf-bike-provider">Imagery access</label>
+            <select id="sf-bike-provider" data-ui="key-provider">
+              <option value="cesium">Cesium ion (free evaluation)</option>
+              <option value="google">Google Maps API (billing required)</option>
+            </select>
+            <p class="settings-note" data-ui="provider-help"></p>
+            <label class="field-label" for="sf-bike-api-key" data-ui="key-label">Access token</label>
+            <input id="sf-bike-api-key" data-ui="key-input" type="password" autocomplete="off" />
+            <p class="settings-note">Use a restricted browser token; it stays in this browser. Live tiles send requests to your chosen provider. No account or billing is created by SF Bike.</p>
             <div class="settings-actions">
               <button type="button" data-ui="clear-key">Clear key</button>
               <button type="submit">Save key</button>
@@ -187,7 +187,11 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
   const mapOverlay = query(root, '[data-ui="map-overlay"]');
   const settingsOverlay = query(root, '[data-ui="settings"]');
   const attribution = query(root, '[data-ui="attribution"]');
+  const radarButton = query<HTMLButtonElement>(root, '[data-ui="radar-button"]');
   const keyInput = query<HTMLInputElement>(root, '[data-ui="key-input"]');
+  const keyProvider = query<HTMLSelectElement>(root, '[data-ui="key-provider"]');
+  const keyLabel = query(root, '[data-ui="key-label"]');
+  const providerHelp = query(root, '[data-ui="provider-help"]');
   const form = query<HTMLFormElement>(root, '[data-ui="key-form"]');
   const tilesDot = query(root, '[data-ui="tiles-dot"]');
   const tilesMode = query(root, '[data-ui="tiles-mode"]');
@@ -209,6 +213,19 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
   let cleanHud = prefs.cleanHud;
   let mapOpen = false;
   let settingsOpen = false;
+  let showingRealTiles = false;
+  let initialProvider = true;
+  let attributionKey = '';
+  const syncProviderHelp = () => {
+    const isIon = keyProvider.value === 'cesium';
+    keyLabel.textContent = isIon ? 'Cesium ion access token' : 'Map Tiles API key';
+    keyInput.placeholder = isIon ? 'Paste restricted token' : 'AIza…';
+    providerHelp.textContent = isIon
+      ? 'For personal testing: add Google Photorealistic 3D Tiles to a free Cesium ion account and restrict the token to that asset. Stay within its evaluation quota.'
+      : 'Direct Google Maps access requires a billing-enabled Map Tiles API project. Only use if you have approved its charges.';
+  };
+  keyProvider.addEventListener('change', syncProviderHelp);
+  syncProviderHelp();
 
   const mapView = createMapView(
     radarCanvas,
@@ -223,6 +240,7 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
   );
 
   const setMapOpen = (open: boolean) => {
+    if (open && showingRealTiles) return;
     mapOpen = open;
     mapOverlay.hidden = !open;
     mapOverlay.classList.toggle('open', open);
@@ -369,7 +387,7 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
     event.preventDefault();
     const value = keyInput.value.trim();
     if (value) {
-      callbacks.onSubmitApiKey(value);
+      callbacks.onSubmitApiKey(value, keyProvider.value as TilesProvider);
       keyInput.value = '';
     }
   });
@@ -429,26 +447,40 @@ export function createUi(root: HTMLElement, callbacks: UiCallbacks): UiRuntime {
 
       const photoreal = world.mode === 'photorealistic';
       const loading = photoreal && !world.tilesReady;
+      showingRealTiles = photoreal && world.tilesReady;
+      if (initialProvider) {
+        keyProvider.value = world.tilesProvider;
+        syncProviderHelp();
+        initialProvider = false;
+      }
+      // Google imagery must not be shown alongside the fictional map.
+      radarButton.hidden = showingRealTiles;
+      root.classList.toggle('real-imagery', showingRealTiles);
+      if (showingRealTiles && mapOpen) setMapOpen(false);
       tilesDot.className = `status-dot ${photoreal ? (loading ? 'loading' : 'live') : 'demo'}`;
-      tilesMode.textContent = photoreal
-        ? loading
-          ? 'Photorealistic tiles loading'
-          : 'Photorealistic tiles mode'
-        : 'Demo / fallback mode';
-      tilesCopy.textContent = photoreal
-        ? 'A Map Tiles API key is configured. Clear it to return to the procedural city.'
+      tilesMode.textContent = showingRealTiles ? 'Real San Francisco imagery'
+        : loading ? 'Loading real imagery' : 'Procedural demo';
+      tilesCopy.textContent = showingRealTiles
+        ? 'Live map imagery. The bicycle and rider are simulated.'
         : world.apiKeyConfigured
-          ? 'A key is stored, but the fallback city is active. Save the key again or check tile access.'
-          : 'The procedural city is rideable without a key. Add a Map Tiles API key for Google’s photorealistic mesh.';
+          ? world.statusMessage ?? 'Imagery is unavailable; check access or clear token.'
+          : 'The current city is procedural. Add a token to ride with real 3D imagery.';
 
-      if (photoreal) {
-        const credits = world.attributions.length > 0 ? world.attributions.join(' · ') : 'Loading attributions…';
-        attribution.innerHTML = `<strong>Google Maps</strong> · ${escapeHtml(credits)}`;
-      } else {
-        attribution.textContent = world.statusMessage ?? 'Fallback terrain';
+      const nextAttribution = showingRealTiles
+        ? `${world.tilesProvider}:${world.attributions.join(' · ')}`
+        : (world.statusMessage ?? 'San Francisco · Procedural city');
+      if (nextAttribution !== attributionKey) {
+        attributionKey = nextAttribution;
+        if (showingRealTiles) {
+          const credits = world.attributions.length > 0 ? world.attributions.join(' · ') : 'Loading data credits…';
+          const ion = world.tilesProvider === 'cesium' ? '<img src="/attribution/cesium-ion.svg" alt="Cesium ion">' : '';
+          attribution.innerHTML = `<img src="/attribution/google-maps.svg" alt="Google Maps">${ion}<span>${escapeHtml(credits)} · Bike and rider: simulation</span>`;
+        } else {
+          attribution.textContent = nextAttribution;
+        }
       }
 
-      mapView.update(bike.position, bike.heading, landmarks, world.origin);
+      if (!showingRealTiles) mapView.update(bike.position, bike.heading, landmarks, world.origin);
     },
     setApiKeyModalOpen(open: boolean) {
       setSettingsOpen(open, open);

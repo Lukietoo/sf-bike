@@ -8,7 +8,7 @@ import {
 } from 'three';
 import { createBike, createInputController, snapBikeCamera } from './bike';
 import { createWorld, LANDMARKS } from './world';
-import { createUi, clearStoredApiKey, readConfiguredApiKey, storeApiKey } from './ui';
+import { createUi, clearStoredApiKey, readConfiguredTileAccess, storeApiKey } from './ui';
 import type { BikeRuntime, UiRuntime, WorldRuntime } from './types';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#viewport');
@@ -30,8 +30,8 @@ renderer.toneMapping = ACESFilmicToneMapping;
 const scene = new Scene();
 const camera = new PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.12, 12000);
 
-let apiKey = readConfiguredApiKey();
-const world: WorldRuntime = createWorld({ scene, renderer, apiKey });
+const tileAccess = readConfiguredTileAccess();
+const world: WorldRuntime = createWorld({ scene, renderer, apiKey: tileAccess?.key ?? null, provider: tileAccess?.provider ?? 'cesium' });
 const start = world.getLandmarkPose('embarcadero');
 if (!start) {
   throw new Error('Embarcadero landmark pose is missing.');
@@ -58,14 +58,12 @@ const ui: UiRuntime = createUi(uiRoot, {
     bike.setPose(pose.position, pose.heading);
     snapBikeCamera(camera, bike.state);
   },
-  onSubmitApiKey(nextKey) {
-    storeApiKey(nextKey);
-    apiKey = nextKey;
-    void world.setApiKey(nextKey);
+  onSubmitApiKey(nextKey, provider) {
+    storeApiKey(nextKey, provider);
+    void world.setApiKey(nextKey, provider);
   },
   onClearApiKey() {
     clearStoredApiKey();
-    apiKey = null;
     void world.setApiKey(null);
   },
   onOpenApiKeyModal() {

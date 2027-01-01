@@ -6,6 +6,7 @@
  * here so specialist work can proceed on separate branches.
  */
 
+export type TilesProvider = 'google' | 'cesium';
 export type WorldMode = 'photorealistic' | 'fallback';
 export type CameraMode = 'chase' | 'firstPerson';
 export type TerrainSource = 'tiles' | 'fallback' | 'analytic';
@@ -74,6 +75,7 @@ export interface BikeState {
 export interface WorldState {
   mode: WorldMode;
   apiKeyConfigured: boolean;
+  tilesProvider: TilesProvider;
   tilesReady: boolean;
   attributions: string[];
   origin: GeoPoint;
@@ -91,7 +93,7 @@ export interface WorldRuntime {
   sampleTerrain(x: number, z: number): TerrainHit | null;
   getLandmarkPose(id: string): LandmarkPose | null;
   nearestLandmark(x: number, z: number): Landmark | null;
-  setApiKey(apiKey: string | null): Promise<void>;
+  setApiKey(apiKey: string | null, provider?: TilesProvider): Promise<void>;
   dispose(): void;
 }
 
@@ -109,7 +111,7 @@ export interface UiCallbacks {
   onTeleport(landmarkId: string): void;
   onRideControlsBlocked(blocked: boolean): void;
   onSetCameraMode(mode: CameraMode): void;
-  onSubmitApiKey(apiKey: string): void;
+  onSubmitApiKey(apiKey: string, provider: TilesProvider): void;
   onClearApiKey(): void;
   onOpenApiKeyModal(): void;
 }
